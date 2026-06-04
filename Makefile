@@ -3,7 +3,7 @@
 # there is no build step for the TypeScript packages.
 
 .DEFAULT_GOAL := help
-.PHONY: help install typecheck dev demo orchestrator worker fmt deploy plan destroy clean
+.PHONY: help install typecheck dev demo real-run orchestrator worker fmt deploy plan destroy clean
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -20,6 +20,9 @@ dev: ## Run the orchestrator control plane with hot reload
 
 demo: ## Run the whole loop offline (no AWS, no API key) — boot, submit, dry-run worker, show result
 	./scripts/local-demo.sh
+
+real-run: ## Submit+run a task against a running `make dev`. Args: REPO= INSTRUCTIONS= [INTENT=investigate] [AC="a||b"] [BRANCH=main] [DRY=1]
+	@REPO='$(REPO)' INSTRUCTIONS='$(INSTRUCTIONS)' INTENT='$(INTENT)' AC='$(AC)' BRANCH='$(BRANCH)' DRY='$(DRY)' ./scripts/real-run.sh
 
 orchestrator: ## Start the orchestrator (no watch)
 	npm run start:orchestrator

@@ -37,6 +37,39 @@ events   :
 
 ---
 
+## 0.5 `make real-run` — submit + run one task in a single command
+
+A convenience wrapper over modes 2 and 3. Start the orchestrator once
+(`make dev` in another terminal), then:
+
+```bash
+# Offline (no key) — same as the manual dry-run, one line:
+make real-run DRY=1 REPO=git@github.com:you/repo.git \
+  INSTRUCTIONS='Add a /healthz endpoint returning {"status":"ok"}'
+
+# Real run — needs ANTHROPIC_API_KEY exported (and gh auth if it opens a PR):
+export ANTHROPIC_API_KEY=sk-ant-...
+make real-run REPO=git@github.com:you/repo.git INTENT=investigate \
+  INSTRUCTIONS='Explain how auth token validation works and where it can 500'
+```
+
+It submits the task (capturing the id for you — no manual `$ID`), runs the
+worker, and prints the final `status / cost / prUrl / verdict`.
+
+| Arg | Default | Notes |
+|-----|---------|-------|
+| `REPO` | — (required) | clone URL of the target repo |
+| `INSTRUCTIONS` | — (required) | what to do |
+| `INTENT` | `investigate` | `investigate` (read-only, no PR — safest first run) · `fix_bug` · `implement_feature` · `run_tests` |
+| `AC` | empty | acceptance criteria, `"||"`-separated: `AC="crit one||crit two"` |
+| `BRANCH` | `main` | base branch to branch off / PR into |
+| `DRY` | unset | `DRY=1` → mock agent + git, no key needed |
+
+Guardrails: a real run with no `ANTHROPIC_API_KEY` is refused; if routing parks
+the task as `awaiting_human` (low confidence), it tells you to confirm the repo
+first. **Default `INTENT=investigate`** so your first real run is read-only — no
+branch push, no PR — until you opt into `fix_bug`.
+
 ## 1. Control plane only
 
 The orchestrator runs in-process with an `InMemoryTaskStore` — no DB, no key
