@@ -137,6 +137,7 @@ export function createRouter(store: TaskStore): Router {
       packet,
       status,
       plan: null,
+      result: null,
       verdict: null,
       review: null,
       labels: { outcome: null, escalationQuality: null, reviewAccuracy: null },

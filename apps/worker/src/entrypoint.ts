@@ -134,8 +134,11 @@ async function main(): Promise<void> {
   try {
     const result = await runTask(deps);
     log(
-      `worker finished: status=${result.status} cost=$${result.costUsd.toFixed(4)} pr=${result.prUrl ?? "none"}`,
+      `worker finished: status=${result.status} cost=$${result.costUsd.toFixed(4)} pr=${result.prUrl ?? "none"} resultChars=${result.result?.length ?? 0}`,
     );
+    if (result.result) {
+      log(`agent result (preview):\n${result.result.slice(0, 800)}${result.result.length > 800 ? "…" : ""}`);
+    }
     // A `failed` terminal status is a legitimate task outcome, not a crash —
     // exit 0 so the container/log driver records a clean shutdown; the
     // orchestrator already knows the status from the callbacks.

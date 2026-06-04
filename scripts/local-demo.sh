@@ -60,6 +60,7 @@ let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
   console.log("cost     : $"+t.costUsd);
   console.log("prUrl    :", t.prUrl);
   console.log("verdict  :", t.verdict ? t.verdict.surface+"/"+t.verdict.status : "none");
+  console.log("result   :", t.result ?? "(none)");
   console.log("events   :");
   for (const e of t.events) console.log("   -", e.kind.padEnd(18), e.message);
 });'

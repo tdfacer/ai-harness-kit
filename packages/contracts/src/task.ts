@@ -103,6 +103,12 @@ export const TaskSchema = z.object({
   status: TaskStatusSchema,
   /** The planner's ordered plan (Stage 2), or null before planning. */
   plan: z.string().nullable(),
+  /**
+   * The agent's final output text (Stage 4) — the answer for read-only intents
+   * like `investigate`, or the closing summary for write intents. Null until the
+   * agent finishes. For an `investigate` task this IS the deliverable.
+   */
+  result: z.string().nullable(),
   /** Independent verification result (Stage 5), or null before verifying. */
   verdict: VerdictSchema.nullable(),
   /** Independent review result (Stage 6), or null before reviewing. */

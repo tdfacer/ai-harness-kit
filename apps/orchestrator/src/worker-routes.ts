@@ -88,6 +88,15 @@ const StatusReportSchema = z.object({
   // local RunTaskResult otherwise).
   verdict: VerdictSchema.nullable().optional(),
   prUrl: z.string().nullable().optional(),
+  // The agent's final output text — the deliverable for read-only intents.
+  result: z.string().nullable().optional(),
+});
+
+/** A batch of activity events the worker streams as the agent works each turn. */
+const ActivitySchema = z.object({
+  events: z
+    .array(z.object({ kind: z.string().min(1), message: z.string() }))
+    .min(1),
 });
 
 const AskQuestionSchema = z.object({
@@ -138,17 +147,38 @@ export function createWorkerRouter(
     const existing = await store.get(id);
     if (!existing) return res.status(404).json({ error: "not_found" });
 
-    const { status, costUsd, verdict, prUrl } = parsed.data;
+    const { status, costUsd, verdict, prUrl, result } = parsed.data;
     const patch: Parameters<typeof store.update>[1] = {
       status,
       costUsd,
       events: [...existing.events, event("worker_status", `→ ${status} (cost $${costUsd.toFixed(4)})`)],
     };
-    // Only overwrite verdict/prUrl when the worker actually sends them, so a
-    // mid-run status ping never nulls out a previously-reported result.
+    // Only overwrite verdict/prUrl/result when the worker actually sends them,
+    // so a mid-run status ping never nulls out a previously-reported value.
     if (verdict !== undefined) patch.verdict = verdict;
     if (prUrl !== undefined) patch.prUrl = prUrl;
+    if (result !== undefined) patch.result = result;
     const updated = await store.update(id, patch);
+    return res.json({ task: updated });
+  });
+
+  // --- POST /tasks/:id/activity ---------------------------------------------
+  // Per-turn activity the worker streams as the agent works (text it produced,
+  // tools it called). Appended to the task's event log so `GET /tasks/:id`
+  // shows what happened turn by turn — not just status transitions.
+  router.post("/tasks/:id/activity", async (req: Request, res: Response) => {
+    const id = req.params.id;
+    if (!id) return res.status(400).json({ error: "missing_id" });
+    const parsed = ActivitySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "invalid_activity", issues: parsed.error.issues });
+    }
+    const existing = await store.get(id);
+    if (!existing) return res.status(404).json({ error: "not_found" });
+    const appended = parsed.data.events.map((e) => event(e.kind, e.message));
+    const updated = await store.update(id, {
+      events: [...existing.events, ...appended],
+    });
     return res.json({ task: updated });
   });
 

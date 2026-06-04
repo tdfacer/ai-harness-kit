@@ -77,6 +77,14 @@ let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
   console.log("  cost   : $"+t.costUsd);
   console.log("  prUrl  :", t.prUrl ?? "none");
   console.log("  verdict:", t.verdict ? t.verdict.surface+"/"+t.verdict.status : "none");
+  const turns = t.events.filter(e => e.kind==="tool_use" || e.kind==="agent_text").length;
+  console.log("  turns  :", turns, "logged activity events");
+  if (t.result) {
+    console.log("\n  ── agent result ──");
+    console.log(t.result.split("\n").map(l => "  "+l).join("\n"));
+  } else {
+    console.log("  result : (none)");
+  }
 });'
 echo
-echo "Inspect: curl -s $ORCHESTRATOR_URL/tasks/$ID | jq"
+echo "Full activity + result: curl -s $ORCHESTRATOR_URL/tasks/$ID | jq '.task | {result, events}'"

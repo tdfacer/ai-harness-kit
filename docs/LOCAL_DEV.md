@@ -156,6 +156,7 @@ LLM call automatically.
 | Orchestrator, intake, routing, presets, store | **Real**, in-process (`InMemoryTaskStore`) |
 | Intent classifier | **Real** — keyword w/o key, Haiku LLM w/ key |
 | Worker run loop, status callbacks, supervisor Q&A | **Real** |
+| Per-turn activity (text + tool calls) + final agent result | **Real** — streamed to `Task.events`, final text persisted to `Task.result` |
 | Git clone / branch / commit / push | **Real** (`git` CLI) — mocked under `HARNESS_DRY_RUN` |
 | Agent execution | **Real** Claude Agent SDK — skipped under `HARNESS_DRY_RUN` |
 | `verify()` handoff | **Stubbed pass** (`run-task.ts`) — wire `@harness/verify` for real AC checks |

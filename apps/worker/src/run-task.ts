@@ -73,6 +73,8 @@ export interface RunTaskResult {
   costUsd: number;
   prUrl: string | null;
   verdict: Verdict | null;
+  /** The agent's final output text — the deliverable for read-only intents. */
+  result: string | null;
 }
 
 /** Maximum retries for a transient failure before we give up. */
@@ -105,6 +107,7 @@ export async function runTask(deps: RunTaskDeps): Promise<RunTaskResult> {
   const prompt = buildPrompt(packet, preset);
 
   let costUsd = 0;
+  let resultText: string | null = null;
   let transientRetries = 0;
   let ran = false;
 
@@ -114,8 +117,11 @@ export async function runTask(deps: RunTaskDeps): Promise<RunTaskResult> {
         log("[dry-run] skipping Claude Agent SDK; simulating a successful agent pass (no API key needed)");
         log(`[dry-run] prompt the agent WOULD receive:\n${prompt}`);
         costUsd += DRY_RUN_COST_USD;
+        resultText = `[dry-run] simulated agent output for intent "${preset.intent}". (Set a real run to get the agent's actual answer.)`;
       } else {
-        costUsd += await runAgentOnce(prompt, options, log);
+        const out = await runAgentOnce(prompt, options, supervisor, log);
+        costUsd += out.costUsd;
+        resultText = out.resultText;
       }
       ran = true;
     } catch (err) {
@@ -146,8 +152,8 @@ export async function runTask(deps: RunTaskDeps): Promise<RunTaskResult> {
       }
 
       // persistent, or transient retries exhausted → fail the task.
-      await report(supervisor, "failed", costUsd, log);
-      return { status: "failed", costUsd, prUrl: null, verdict: null };
+      await report(supervisor, "failed", costUsd, log, { result: resultText });
+      return { status: "failed", costUsd, prUrl: null, verdict: null, result: resultText };
     }
   }
 
@@ -160,15 +166,15 @@ export async function runTask(deps: RunTaskDeps): Promise<RunTaskResult> {
   const verdict = await verify(packet, workspace, log);
   if (verdict.status !== "pass") {
     log(`verification did not pass (status=${verdict.status}); blocking PR.`);
-    await report(supervisor, "failed", costUsd, log, { verdict, prUrl: null });
-    return { status: "failed", costUsd, prUrl: null, verdict };
+    await report(supervisor, "failed", costUsd, log, { verdict, prUrl: null, result: resultText });
+    return { status: "failed", costUsd, prUrl: null, verdict, result: resultText };
   }
 
   // --- 6. Push + open DRAFT PR (only if the preset allows it) ------------
   if (!preset.canOpenPr) {
     log("preset does not allow opening a PR; finishing without a PR.");
-    await report(supervisor, "completed", costUsd, log, { verdict, prUrl: null });
-    return { status: "completed", costUsd, prUrl: null, verdict };
+    await report(supervisor, "completed", costUsd, log, { verdict, prUrl: null, result: resultText });
+    return { status: "completed", costUsd, prUrl: null, verdict, result: resultText };
   }
 
   const branch = gitBranchName(ticket);
@@ -181,8 +187,8 @@ export async function runTask(deps: RunTaskDeps): Promise<RunTaskResult> {
   });
   log(`opened draft PR: ${pr.url}`);
 
-  await report(supervisor, "completed", costUsd, log, { verdict, prUrl: pr.url });
-  return { status: "completed", costUsd, prUrl: pr.url, verdict };
+  await report(supervisor, "completed", costUsd, log, { verdict, prUrl: pr.url, result: resultText });
+  return { status: "completed", costUsd, prUrl: pr.url, verdict, result: resultText };
 }
 
 // ---------------------------------------------------------------------------
@@ -237,16 +243,38 @@ async function setUpWorkspace(
   log(`created agent branch ${branch} off origin/${baseBranch}`);
 }
 
-/** Run one agent pass; returns the cumulative cost reported by the SDK. */
+interface AgentRunOutput {
+  /** Cumulative cost reported by the SDK. */
+  costUsd: number;
+  /** The agent's final answer text (SDK result message), or null. */
+  resultText: string | null;
+}
+
+/**
+ * Run one agent pass. Streams what the agent does each turn — the text it
+ * writes and the tools it calls — to the log AND (best-effort) to the
+ * orchestrator as activity events, so a human can watch progress turn by turn
+ * instead of seeing an opaque "assistant turn" 80 times. Captures the agent's
+ * final answer from the SDK `result` message.
+ */
 async function runAgentOnce(
   prompt: string,
   options: ReturnType<typeof presetToOptions>,
+  supervisor: SupervisorClient,
   log: (line: string) => void,
-): Promise<number> {
+): Promise<AgentRunOutput> {
   let cost = 0;
+  let resultText: string | null = null;
+  let turn = 0;
+
   for await (const message of query({ prompt, options })) {
     if (message.type === "assistant") {
-      log("assistant turn");
+      turn += 1;
+      const events = summarizeAssistantTurn(message, turn);
+      for (const e of events) log(`turn ${turn} ${e.kind}: ${e.message}`);
+      // Stream this turn's activity to the orchestrator so GET /tasks/:id shows
+      // it live. Best-effort: never let telemetry block or fail the run.
+      if (events.length > 0) void postActivity(supervisor, events, log);
     } else if (message.type === "result") {
       cost = message.total_cost_usd ?? 0;
       if (message.subtype !== "success") {
@@ -257,10 +285,77 @@ async function runAgentOnce(
           }`,
         );
       }
+      resultText = typeof message.result === "string" ? message.result : null;
       log(`agent completed: ${message.num_turns} turns, $${cost.toFixed(4)}`);
     }
   }
-  return cost;
+  return { costUsd: cost, resultText };
+}
+
+interface ActivityEvent {
+  kind: string;
+  message: string;
+}
+
+/**
+ * Turn an assistant message into human-readable activity events: one per text
+ * block (what the agent said) and one per tool call (what it did). This is the
+ * "see what's happening each turn" view.
+ */
+function summarizeAssistantTurn(
+  message: { message?: { content?: unknown } },
+  turn: number,
+): ActivityEvent[] {
+  const content = Array.isArray(message.message?.content) ? message.message.content : [];
+  const events: ActivityEvent[] = [];
+  for (const block of content as Array<Record<string, unknown>>) {
+    if (block["type"] === "text" && typeof block["text"] === "string") {
+      const text = block["text"].trim();
+      if (text) events.push({ kind: "agent_text", message: truncate(text, 600) });
+    } else if (block["type"] === "tool_use" && typeof block["name"] === "string") {
+      events.push({
+        kind: "tool_use",
+        message: `${block["name"]}(${truncate(briefInput(block["input"]), 160)})`,
+      });
+    } else if (block["type"] === "thinking") {
+      events.push({ kind: "agent_thinking", message: `(thinking, turn ${turn})` });
+    }
+  }
+  return events;
+}
+
+function briefInput(input: unknown): string {
+  if (input == null) return "";
+  try {
+    return JSON.stringify(input);
+  } catch {
+    return String(input);
+  }
+}
+
+function truncate(s: string, n: number): string {
+  return s.length > n ? `${s.slice(0, n)}…` : s;
+}
+
+/** POST a batch of activity events to the orchestrator. Best-effort. */
+async function postActivity(
+  supervisor: SupervisorClient,
+  events: ActivityEvent[],
+  log: (line: string) => void,
+): Promise<void> {
+  try {
+    const res = await fetch(
+      new URL(`/api/tasks/${supervisor.taskId}/activity`, supervisor.baseUrl),
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": supervisor.apiKey },
+        body: JSON.stringify({ events }),
+      },
+    );
+    if (!res.ok) log(`WARN: activity post failed: ${res.status}`);
+  } catch (err) {
+    log(`WARN: activity post errored: ${describe(err)}`);
+  }
 }
 
 /**
@@ -311,7 +406,7 @@ async function report(
   status: TaskStatus,
   costUsd: number,
   log: (line: string) => void,
-  extra: { verdict?: Verdict | null; prUrl?: string | null } = {},
+  extra: { verdict?: Verdict | null; prUrl?: string | null; result?: string | null } = {},
 ): Promise<void> {
   log(`status → ${status} (cost $${costUsd.toFixed(4)})`);
   try {

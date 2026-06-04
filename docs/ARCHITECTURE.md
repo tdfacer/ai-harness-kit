@@ -81,7 +81,8 @@ worker client lives in `apps/worker/src/{run-task,supervisor-hook}.ts`.
 | Method & path | Direction | Body / returns | Purpose |
 |---|---|---|---|
 | `GET /api/tasks/:id/work` | worker → orch | → `{ packet, preset }` | Pull resolved work + its preset. `409` if routing incomplete. |
-| `POST /api/tasks/:id/status` | worker → orch | `{ status, costUsd }` | Every state transition; accumulates cost. |
+| `POST /api/tasks/:id/status` | worker → orch | `{ status, costUsd, verdict?, prUrl?, result? }` | Every state transition; terminal transitions carry the verdict, PR url, and the agent's final result text. |
+| `POST /api/tasks/:id/activity` | worker → orch | `{ events: [{kind, message}] }` | Per-turn activity (agent text, tool calls) streamed live, appended to `Task.events` so `GET /tasks/:id` shows what happened turn by turn. |
 | `POST /api/tasks/:id/questions` | worker → orch | `{ question }` → `{ questionId }` | Supervisor hook; parks task `awaiting_human`. |
 | `GET /api/tasks/:id/questions/:qid/answer` | worker → orch | → `{ answer: string\|null }` | Worker long-polls until answered. |
 | `POST /api/tasks/:id/questions/:qid/answer` | human → orch | `{ answer }` | Human answers; task → `running`. |
