@@ -5,9 +5,25 @@
 .DEFAULT_GOAL := help
 .PHONY: help install typecheck dev demo real-run orchestrator worker fmt deploy plan destroy clean
 
-help: ## List available targets
+help: ## Show common workflow + all targets
+	@printf '\n  \033[1mai-harness-kit\033[0m — run AI coding tasks locally (no AWS/Docker needed).\n\n'
+	@printf '  \033[1mQuick start\033[0m\n'
+	@printf '    make install                                  # once\n'
+	@printf '    make demo                                     # see the whole loop offline (no key)\n'
+	@printf '    make dev                                      # control plane — leave running; then in another shell:\n'
+	@printf "    make real-run REPO=git@github.com:you/repo.git \\\\\n"
+	@printf "                  INTENT=investigate INSTRUCTIONS='How does X work?'\n\n"
+	@printf '  \033[1mIntents\033[0m  (what the agent is allowed to do)\n'
+	@printf '    investigate        read-only analysis, no PR          (safe first run)\n'
+	@printf '    run_tests          run the test suite, no PR\n'
+	@printf '    fix_bug            focused change → opens a draft PR   (needs gh auth + write)\n'
+	@printf '    implement_feature  new capability → opens a draft PR\n\n'
+	@printf '  Add \033[36mDRY=1\033[0m to any real-run to rehearse offline (mock agent + git, no key).\n'
+	@printf '  \033[1mFull guide:\033[0m docs/USAGE.md   ·   run modes: docs/LOCAL_DEV.md\n\n'
+	@printf '  \033[1mTargets\033[0m\n'
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
-		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+		awk 'BEGIN {FS = ":.*?## "}; {printf "    \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+	@printf '\n'
 
 install: ## Install all workspace dependencies
 	npm install

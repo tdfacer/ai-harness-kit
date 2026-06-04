@@ -49,7 +49,7 @@ it, fill the TODOs, and you have the skeleton of the harness running.
 | `packages/observability/` | 8 | The **learning loop**: Langfuse/OTel tracing, task labeling, and the trust-dashboard metrics leaders watch (merge rate, human-edit rate, escalation rate, cost/task). |
 | `skills/` | 4 | The **org-knowledge registry** — versioned markdown conventions the agent reads. Your proprietary moat. PR'd and owned by teams. |
 | `infra/` | 3 | **Terraform**: Fargate orchestrator + read-only-root workers, **EC2 Mac** for iOS build/verify, RDS Postgres, Secrets Manager, least-priv IAM. |
-| `docs/` | — | `ARCHITECTURE.md` (how the pieces talk) and `ROLLOUT.md` (phased org adoption). |
+| `docs/` | — | `USAGE.md` (how to run real work), `LOCAL_DEV.md` (run modes), `ARCHITECTURE.md` (how the pieces talk), `ROLLOUT.md` (phased org adoption). |
 
 ## Quickstart
 
@@ -63,8 +63,12 @@ make demo               # ▶ whole loop offline: boot → submit → dry-run wo
 
 `make demo` boots the orchestrator, submits a task, runs the worker in dry-run
 mode (mock agent + mock git, no key), and prints the completed task with a mock
-draft-PR url + verdict. See **[docs/LOCAL_DEV.md](docs/LOCAL_DEV.md)** for the
-control-plane-only, manual-worker, and real (keyed) run modes.
+draft-PR url + verdict.
+
+**To use it for real work** — pick an intent, point it at a repo, read the result:
+**[docs/USAGE.md](docs/USAGE.md)** is the practical guide (recipes for investigate /
+fix_bug / implement_feature, how to inspect a run, troubleshooting, a cheat sheet).
+See **[docs/LOCAL_DEV.md](docs/LOCAL_DEV.md)** for the run modes. Or just `make help`.
 
 ```bash
 cp .env.example .env    # fill in ANTHROPIC_API_KEY, GITHUB_TOKEN, etc. (for real runs)
