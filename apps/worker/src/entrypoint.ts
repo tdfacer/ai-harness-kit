@@ -15,10 +15,14 @@
  *   ORCHESTRATOR_API_KEY (required) X-API-Key for orchestrator callbacks.
  *   WORKSPACE_ROOT     (optional) writable root; defaults to /workspace. On a
  *                      read-only-root container this is the ONLY writable path.
+ *   HARNESS_DRY_RUN    (optional) "1"/"true" → skip the real agent + use a mock
+ *                      GitRunner so the whole pipeline runs offline with no
+ *                      ANTHROPIC_API_KEY, no real repo, and no gh auth. For
+ *                      local demos and CI smoke tests. See docs/LOCAL_DEV.md.
  *
  * TODO(account): ANTHROPIC_API_KEY must be present in the environment for the
- * Claude Agent SDK. Inject it from the secret store at task launch — never bake
- * it into the image.
+ * Claude Agent SDK (real runs only — not needed for HARNESS_DRY_RUN). Inject it
+ * from the secret store at task launch — never bake it into the image.
  */
 
 import { spawn } from "node:child_process";
@@ -72,14 +76,38 @@ function makeGitRunner(log: (line: string) => void): GitRunner {
   };
 }
 
+/**
+ * Mock GitRunner for HARNESS_DRY_RUN. Logs every command and no-ops it: git
+ * clone/fetch/checkout/add/commit/push all "succeed" returning empty output, and
+ * `gh pr create` returns a fake draft-PR URL. No real repo, network, or gh auth
+ * required. The branch-prefix / protected-branch / draft-only guards in git.ts
+ * are pure logic and still run against these calls, so the dry-run exercises the
+ * safety model too.
+ */
+function makeMockGitRunner(log: (line: string) => void): GitRunner {
+  return {
+    run(cmd: string, args: string[]): Promise<string> {
+      log(`[dry-run] $ ${cmd} ${args.join(" ")}`);
+      if (cmd === "gh" && args[0] === "pr" && args[1] === "create") {
+        return Promise.resolve("https://github.com/dry-run/example/pull/1");
+      }
+      return Promise.resolve("");
+    },
+  };
+}
+
 async function main(): Promise<void> {
   const taskId = requireEnv("TASK_ID");
   const baseUrl = requireEnv("ORCHESTRATOR_URL");
   const apiKey = requireEnv("ORCHESTRATOR_API_KEY");
   const workspaceRoot = process.env["WORKSPACE_ROOT"] ?? "/workspace";
+  const dryRun =
+    process.env["HARNESS_DRY_RUN"] === "1" || process.env["HARNESS_DRY_RUN"] === "true";
 
   const log = makeLogger(taskId);
-  log(`worker starting for task ${taskId} (orchestrator=${baseUrl})`);
+  log(
+    `worker starting for task ${taskId} (orchestrator=${baseUrl})${dryRun ? " [DRY RUN — no real agent, mock git]" : ""}`,
+  );
 
   // Cancellation: the orchestrator can SIGTERM the container; turn that into an
   // AbortSignal the SDK and supervisor hook respect.
@@ -94,9 +122,10 @@ async function main(): Promise<void> {
   const deps: RunTaskDeps = {
     supervisor: { baseUrl, taskId, apiKey },
     workspaceRoot,
-    runner: makeGitRunner(log),
+    runner: dryRun ? makeMockGitRunner(log) : makeGitRunner(log),
     signal: ac.signal,
     log,
+    dryRun,
   };
 
   try {

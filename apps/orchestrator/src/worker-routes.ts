@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { TaskStatusSchema, type TaskEvent } from "@harness/contracts";
+import { TaskStatusSchema, VerdictSchema, type TaskEvent } from "@harness/contracts";
 import { getPreset } from "./presets.js";
 import { type TaskStore } from "./store.js";
 
@@ -83,6 +83,11 @@ export class QuestionStore {
 const StatusReportSchema = z.object({
   status: TaskStatusSchema,
   costUsd: z.number().min(0).default(0),
+  // Terminal transitions carry the outputs the worker computed so the
+  // orchestrator's durable record reflects them (it can't see the worker's
+  // local RunTaskResult otherwise).
+  verdict: VerdictSchema.nullable().optional(),
+  prUrl: z.string().nullable().optional(),
 });
 
 const AskQuestionSchema = z.object({
@@ -133,12 +138,17 @@ export function createWorkerRouter(
     const existing = await store.get(id);
     if (!existing) return res.status(404).json({ error: "not_found" });
 
-    const { status, costUsd } = parsed.data;
-    const updated = await store.update(id, {
+    const { status, costUsd, verdict, prUrl } = parsed.data;
+    const patch: Parameters<typeof store.update>[1] = {
       status,
       costUsd,
       events: [...existing.events, event("worker_status", `→ ${status} (cost $${costUsd.toFixed(4)})`)],
-    });
+    };
+    // Only overwrite verdict/prUrl when the worker actually sends them, so a
+    // mid-run status ping never nulls out a previously-reported result.
+    if (verdict !== undefined) patch.verdict = verdict;
+    if (prUrl !== undefined) patch.prUrl = prUrl;
+    const updated = await store.update(id, patch);
     return res.json({ task: updated });
   });
 

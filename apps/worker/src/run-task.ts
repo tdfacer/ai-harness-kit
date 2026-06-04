@@ -58,6 +58,14 @@ export interface RunTaskDeps {
   signal: AbortSignal;
   /** Log sink. CloudWatch stream name = task id; entrypoint wires this. */
   log: (line: string) => void;
+  /**
+   * Dry-run: skip the real Claude Agent SDK call (and pair with a mock
+   * GitRunner) so the WHOLE pipeline — fetch work → "run" → verify → push →
+   * open draft PR → report back — executes offline with no ANTHROPIC_API_KEY,
+   * no real repo, and no gh auth. The branch/protected-branch/draft-only guards
+   * still run, so the safety model is exercised too. See entrypoint HARNESS_DRY_RUN.
+   */
+  dryRun?: boolean;
 }
 
 export interface RunTaskResult {
@@ -69,6 +77,9 @@ export interface RunTaskResult {
 
 /** Maximum retries for a transient failure before we give up. */
 const MAX_TRANSIENT_RETRIES = 3;
+
+/** Fake cost reported for a dry-run "agent" pass (no real spend). */
+const DRY_RUN_COST_USD = 0.0123;
 
 export async function runTask(deps: RunTaskDeps): Promise<RunTaskResult> {
   resetFailureHistory();
@@ -99,7 +110,13 @@ export async function runTask(deps: RunTaskDeps): Promise<RunTaskResult> {
 
   while (!ran) {
     try {
-      costUsd += await runAgentOnce(prompt, options, log);
+      if (deps.dryRun) {
+        log("[dry-run] skipping Claude Agent SDK; simulating a successful agent pass (no API key needed)");
+        log(`[dry-run] prompt the agent WOULD receive:\n${prompt}`);
+        costUsd += DRY_RUN_COST_USD;
+      } else {
+        costUsd += await runAgentOnce(prompt, options, log);
+      }
       ran = true;
     } catch (err) {
       const kind = classifyFailure(err);
@@ -143,14 +160,14 @@ export async function runTask(deps: RunTaskDeps): Promise<RunTaskResult> {
   const verdict = await verify(packet, workspace, log);
   if (verdict.status !== "pass") {
     log(`verification did not pass (status=${verdict.status}); blocking PR.`);
-    await report(supervisor, "failed", costUsd, log);
+    await report(supervisor, "failed", costUsd, log, { verdict, prUrl: null });
     return { status: "failed", costUsd, prUrl: null, verdict };
   }
 
   // --- 6. Push + open DRAFT PR (only if the preset allows it) ------------
   if (!preset.canOpenPr) {
     log("preset does not allow opening a PR; finishing without a PR.");
-    await report(supervisor, "completed", costUsd, log);
+    await report(supervisor, "completed", costUsd, log, { verdict, prUrl: null });
     return { status: "completed", costUsd, prUrl: null, verdict };
   }
 
@@ -164,7 +181,7 @@ export async function runTask(deps: RunTaskDeps): Promise<RunTaskResult> {
   });
   log(`opened draft PR: ${pr.url}`);
 
-  await report(supervisor, "completed", costUsd, log);
+  await report(supervisor, "completed", costUsd, log, { verdict, prUrl: pr.url });
   return { status: "completed", costUsd, prUrl: pr.url, verdict };
 }
 
@@ -282,12 +299,19 @@ async function verify(
 // Reporting + prompt helpers
 // ---------------------------------------------------------------------------
 
-/** Report a status + accumulated cost transition back to the orchestrator. */
+/**
+ * Report a status + accumulated cost transition back to the orchestrator.
+ *
+ * `extra` carries the worker's computed outputs (verdict, prUrl) on terminal
+ * transitions — the orchestrator can't see the local RunTaskResult, so without
+ * this its durable record would never learn the verdict or the PR url.
+ */
 async function report(
   supervisor: SupervisorClient,
   status: TaskStatus,
   costUsd: number,
   log: (line: string) => void,
+  extra: { verdict?: Verdict | null; prUrl?: string | null } = {},
 ): Promise<void> {
   log(`status → ${status} (cost $${costUsd.toFixed(4)})`);
   try {
@@ -299,7 +323,7 @@ async function report(
           "content-type": "application/json",
           "x-api-key": supervisor.apiKey,
         },
-        body: JSON.stringify({ status, costUsd }),
+        body: JSON.stringify({ status, costUsd, ...extra }),
       },
     );
     if (!res.ok) {

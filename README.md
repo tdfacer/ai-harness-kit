@@ -53,9 +53,21 @@ it, fill the TODOs, and you have the skeleton of the harness running.
 
 ## Quickstart
 
+**Runs entirely on your laptop — no AWS, no Docker, no DB, no API key.** The
+`infra/` Terraform and worker `Dockerfile` are for production scale-out only.
+
 ```bash
 make install            # install all workspaces
-cp .env.example .env    # fill in ANTHROPIC_API_KEY, GITHUB_TOKEN, etc.
+make demo               # ▶ whole loop offline: boot → submit → dry-run worker → result
+```
+
+`make demo` boots the orchestrator, submits a task, runs the worker in dry-run
+mode (mock agent + mock git, no key), and prints the completed task with a mock
+draft-PR url + verdict. See **[docs/LOCAL_DEV.md](docs/LOCAL_DEV.md)** for the
+control-plane-only, manual-worker, and real (keyed) run modes.
+
+```bash
+cp .env.example .env    # fill in ANTHROPIC_API_KEY, GITHUB_TOKEN, etc. (for real runs)
 make typecheck          # the kit's main quality gate
 make dev                # run the orchestrator control plane on :3000
 

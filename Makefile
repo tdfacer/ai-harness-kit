@@ -3,7 +3,7 @@
 # there is no build step for the TypeScript packages.
 
 .DEFAULT_GOAL := help
-.PHONY: help install typecheck dev orchestrator worker fmt deploy plan destroy clean
+.PHONY: help install typecheck dev demo orchestrator worker fmt deploy plan destroy clean
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -17,6 +17,9 @@ typecheck: ## Type-check every workspace (the kit's main quality gate)
 
 dev: ## Run the orchestrator control plane with hot reload
 	npm run dev:orchestrator
+
+demo: ## Run the whole loop offline (no AWS, no API key) — boot, submit, dry-run worker, show result
+	./scripts/local-demo.sh
 
 orchestrator: ## Start the orchestrator (no watch)
 	npm run start:orchestrator
