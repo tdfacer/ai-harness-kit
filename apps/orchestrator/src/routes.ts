@@ -13,6 +13,7 @@ import {
   type TaskEvent,
   type WorkPacket,
 } from "@harness/contracts";
+import { NoopTracer, type Tracer } from "@harness/observability";
 import { getPreset } from "./presets.js";
 import { classifyIntent } from "./intent-classifier.js";
 import { resolveRepo } from "./repo-router.js";
@@ -51,7 +52,7 @@ function event(kind: string, message: string): TaskEvent {
  *   POST   /tasks/:id/respond  — human answers a supervisor question
  *   PATCH  /tasks/:id/labels   — the learning loop (outcome/escalation/review)
  */
-export function createRouter(store: TaskStore): Router {
+export function createRouter(store: TaskStore, tracer: Tracer = new NoopTracer()): Router {
   const router = Router();
 
   // --- POST /tasks ----------------------------------------------------------
@@ -147,6 +148,12 @@ export function createRouter(store: TaskStore): Router {
     };
 
     const created = await store.create(task);
+    // Open the task's trace (Stage 8). Best-effort — telemetry never blocks intake.
+    try {
+      tracer.startTrace(created);
+    } catch {
+      /* tracing is best-effort */
+    }
     return res.status(201).json({ task: created, preset });
   });
 
@@ -252,7 +259,12 @@ export function createRouter(store: TaskStore): Router {
         event("label", `labels updated: ${JSON.stringify(patch)}`),
       ],
     });
-    // TODO(observability): push these categorical scores to Langfuse/OTel here.
+    // Push the categorical scores to the tracer (Stage 8 learning loop).
+    try {
+      tracer.recordLabels(id, labels);
+    } catch {
+      /* tracing is best-effort */
+    }
     return res.json({ task: updated });
   });
 

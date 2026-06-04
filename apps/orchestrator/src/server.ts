@@ -1,7 +1,21 @@
+import { fileURLToPath } from "node:url";
 import express, { type Request, type Response, type NextFunction } from "express";
 import { createRouter } from "./routes.js";
 import { createWorkerRouter, QuestionStore } from "./worker-routes.js";
 import { InMemoryTaskStore } from "./store.js";
+import { buildTracer } from "./tracer.js";
+
+// Load the repo-root .env (PORT, LANGFUSE_*, ...) so the kit runs without a
+// process manager. Best-effort: a missing .env is fine. `loadEnvFile` is Node
+// 20.12+; access via a cast so we don't depend on the type being present.
+const proc = process as unknown as { loadEnvFile?: (path?: string) => void };
+if (typeof proc.loadEnvFile === "function") {
+  try {
+    proc.loadEnvFile(fileURLToPath(new URL("../../../.env", import.meta.url)));
+  } catch {
+    /* no .env at repo root — fine */
+  }
+}
 
 /**
  * Orchestrator entrypoint — the smart control plane.
@@ -28,8 +42,17 @@ function buildApp() {
   // human surface reads.
   const store = new InMemoryTaskStore();
   const questions = new QuestionStore();
-  app.use("/", createRouter(store));
-  app.use("/api", createWorkerRouter(store, questions));
+  const tracer = buildTracer();
+  app.use("/", createRouter(store, tracer));
+  app.use("/api", createWorkerRouter(store, questions, tracer));
+
+  // Flush buffered traces on shutdown so nothing is lost on restart (tsx watch
+  // restarts on every edit; SIGTERM/SIGINT in prod).
+  for (const sig of ["SIGTERM", "SIGINT"] as const) {
+    process.once(sig, () => {
+      void tracer.flush().finally(() => process.exit(0));
+    });
+  }
 
   // JSON 404 + error handler so clients always get structured responses.
   app.use((_req: Request, res: Response) => {

@@ -174,7 +174,40 @@ WORKSPACE_ROOT=$(mktemp -d) npx tsx apps/worker/src/entrypoint.ts
 
 ---
 
-## 8. What's still stubbed (so you're not surprised)
+## 8. Tracing runs in Langfuse (optional)
+
+The orchestrator owns observability: it emits **one Langfuse trace per task** — a
+span per turn (the agent's text + each tool call), accumulated cost, the final
+result, and your labels as categorical scores. Workers stay thin; everything is
+emitted from the control plane.
+
+**Enable it** (the orchestrator auto-loads repo-root `.env` on boot):
+
+```bash
+# .env  (repo root — gitignored)
+LANGFUSE_PUBLIC_KEY=pk-lf-...
+LANGFUSE_SECRET_KEY=sk-lf-...
+LANGFUSE_BASE_URL=http://localhost:3000     # your local Langfuse (or the cloud URL)
+```
+
+⚠️ **Port clash:** a local Langfuse usually serves on **:3000 — the orchestrator's
+default port too.** Run the orchestrator elsewhere and point `real-run` at it:
+
+```bash
+PORT=3001 make dev                                      # terminal A
+ORCHESTRATOR_URL=http://localhost:3001 \
+  make real-run REPO=git@github.com:you/repo.git INTENT=investigate \
+    INSTRUCTIONS='...'                                  # terminal B
+```
+
+On boot you'll see `[orchestrator] Langfuse tracing enabled → <url>`. Run a task,
+then open Langfuse: one trace named `task:<intent>`, with the turn-by-turn spans,
+cost, and result. `PATCH /tasks/:id/labels` adds `outcome` / `escalation_quality`
+/ `review_accuracy` as scores. Without the keys, tracing is a silent no-op — the
+kit runs exactly the same. (`tracing.ts` is provider-thin; swap Langfuse for OTel
+by implementing the same `Tracer` interface.)
+
+## 9. What's still stubbed (so you're not surprised)
 
 - **Verification** (`packages/verify` handoff) returns a **pass** without actually
   building/testing your repo yet — so a `fix_bug` PR opens regardless of whether the

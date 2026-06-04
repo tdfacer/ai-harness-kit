@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { TaskStatusSchema, VerdictSchema, type TaskEvent } from "@harness/contracts";
+import { NoopTracer, type Tracer, type Trace } from "@harness/observability";
 import { getPreset } from "./presets.js";
 import { type TaskStore } from "./store.js";
 
@@ -115,8 +116,14 @@ const AnswerSchema = z.object({
 export function createWorkerRouter(
   store: TaskStore,
   questions: QuestionStore = new QuestionStore(),
+  tracer: Tracer = new NoopTracer(),
 ): Router {
   const router = Router();
+
+  // The trace id == task id (set in startTrace), so we can address a task's
+  // trace by id without holding the handle. Telemetry is always best-effort.
+  const traceRef = (taskId: string): Trace => ({ id: taskId, taskId });
+  const TERMINAL = new Set(["completed", "failed"]);
 
   // --- GET /tasks/:id/work --------------------------------------------------
   // The worker's first call: fetch the resolved packet + the preset to run it
@@ -159,6 +166,23 @@ export function createWorkerRouter(
     if (prUrl !== undefined) patch.prUrl = prUrl;
     if (result !== undefined) patch.result = result;
     const updated = await store.update(id, patch);
+
+    // Trace: cost as it accrues; final outputs + scores on terminal transitions.
+    try {
+      const trace = traceRef(id);
+      tracer.recordCost(trace, costUsd);
+      if (verdict) tracer.recordSpan(trace, "verdict").end(verdict);
+      if (result) tracer.recordSpan(trace, "result").end(result);
+      if (TERMINAL.has(status)) {
+        tracer.recordSpan(trace, `status:${status}`).end();
+        // Flush so the trace shows up promptly — but fire-and-forget: never
+        // couple task-completion latency to Langfuse reachability. (A periodic
+        // flush + the shutdown flush are the backstops if this drops.)
+        void tracer.flush().catch(() => {});
+      }
+    } catch {
+      /* tracing is best-effort — never fail a worker callback on telemetry */
+    }
     return res.json({ task: updated });
   });
 
@@ -179,6 +203,15 @@ export function createWorkerRouter(
     const updated = await store.update(id, {
       events: [...existing.events, ...appended],
     });
+    // Trace each turn as a span so Langfuse shows the agent's activity timeline.
+    try {
+      const trace = traceRef(id);
+      for (const e of parsed.data.events) {
+        tracer.recordSpan(trace, e.kind, e.message).end();
+      }
+    } catch {
+      /* tracing is best-effort */
+    }
     return res.json({ task: updated });
   });
 
