@@ -1,0 +1,34 @@
+# example-login.yaml — a Maestro flow that exercises one acceptance criterion:
+#   "Login succeeds with valid credentials."
+#
+# Maestro (https://maestro.mobile.dev) drives the booted iOS Simulator exactly
+# as a user would: launch, type, tap, then ASSERT the post-login state. Each
+# `takeScreenshot` produces a PNG that ios-verify.ts collects into the Verdict's
+# artifactLinks, so a human can eyeball the run without booting anything.
+#
+# Run (on a macOS worker, against a booted simulator with the app installed):
+#   maestro test flows/example-login.yaml
+#
+# TODO(app): set `appId` to your real bundle identifier and adjust the element
+# selectors (the quoted strings) to match your accessibility labels.
+
+appId: com.example.myapp
+---
+- launchApp
+- takeScreenshot: 01-launch
+
+# Enter valid credentials. These must be seeded by your test-DB/fixtures so the
+# backend the app talks to actually accepts them.
+- tapOn: "Email"
+- inputText: "verify-user@example.com"
+- tapOn: "Password"
+- inputText: "correct-horse-battery-staple"
+- takeScreenshot: 02-credentials-entered
+
+- tapOn: "Log In"
+
+# Business-logic assertion: the post-login home screen is visible. If this text
+# never appears, Maestro exits non-zero and ios-verify.ts marks the criterion
+# failed (which blocks PR creation via the dispatcher).
+- assertVisible: "Welcome back"
+- takeScreenshot: 03-logged-in

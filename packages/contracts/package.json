@@ -1,0 +1,36 @@
+{
+  "name": "@harness/contracts",
+  "version": "0.1.0",
+  "description": "Single source of truth for the AI development harness: zod schemas and inferred TypeScript types for work packets, intents, verdicts, reviews, and tasks. Every other component imports these — no component may invent its own shapes.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./work-packet": "./src/work-packet.ts",
+    "./intent-preset": "./src/intent-preset.ts",
+    "./verdict": "./src/verdict.ts",
+    "./review": "./src/review.ts",
+    "./task": "./src/task.ts"
+  },
+  "files": [
+    "src",
+    "SPEC.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Env / secrets — never commit; these come from Secrets Manager in prod
+.env
+.env.*
+!.env.example
+
+# Terraform — provider binaries (100s of MB), state, and local cache
+infra/.terraform/
+infra/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+
+# Build / TS
+*.tsbuildinfo
+dist/
+
+# OS / editor
+.DS_Store

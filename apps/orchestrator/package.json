@@ -1,0 +1,27 @@
+{
+  "name": "@harness/orchestrator",
+  "version": "0.1.0",
+  "description": "The smart control plane for the AI development harness: intake, intent classification, repo routing, preset selection, the durable task store, and the human/learning loop. Workers stay dumb; the orchestrator stays smart.",
+  "type": "module",
+  "main": "./src/server.ts",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.100.1",
+    "@harness/contracts": "*",
+    "express": "^4.19.2",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.14.0",
+    "tsx": "^4.16.0",
+    "typescript": "^5.5.4"
+  }
+}

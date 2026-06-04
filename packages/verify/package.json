@@ -1,0 +1,37 @@
+{
+  "name": "@harness/verify",
+  "version": "0.1.0",
+  "description": "Verification endcap for the AI development harness (Playbook Stage 5). Independently tests the ORIGINAL acceptance criteria end-to-end so a human doesn't have to run the app. Produces a normalized Verdict per the @harness/contracts surface.",
+  "type": "module",
+  "main": "./src/verify.ts",
+  "types": "./src/verify.ts",
+  "exports": {
+    ".": {
+      "types": "./src/verify.ts",
+      "import": "./src/verify.ts",
+      "default": "./src/verify.ts"
+    },
+    "./backend": "./src/backend-verify.ts",
+    "./ios": "./src/ios-verify.ts"
+  },
+  "files": [
+    "src",
+    "flows",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencyNotes": "backend-verify.ts uses Node 20's built-in fetch (no supertest import) so this source-only package compiles with just @types/node + vitest. When you implement the real in-process backend verifier you may prefer supertest: `npm i -D supertest @types/supertest` — it is intentionally NOT a dependency here because superagent drags in mime@2, which hoists over and breaks Express 4's mime@1 in the orchestrator workspace.",
+  "dependencies": {
+    "@harness/contracts": "*"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4",
+    "@types/node": "^20.14.0",
+    "vitest": "^2.1.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

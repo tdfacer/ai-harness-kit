@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "skills": {
+    "pr-workflow": {
+      "path": "pr-workflow/SKILL.md",
+      "description": "How to open a PR: title format, description template, linked ticket, draft-by-default.",
+      "appliesToIntents": ["fix_bug", "implement_feature"]
+    },
+    "ts-backend-conventions": {
+      "path": "ts-backend-conventions/SKILL.md",
+      "description": "TypeScript backend org conventions: error handling, layering, naming, test expectations.",
+      "appliesToIntents": ["fix_bug", "implement_feature", "run_tests"]
+    },
+    "ios-conventions": {
+      "path": "ios-conventions/SKILL.md",
+      "description": "iOS app conventions: MVVM + Coordinator architecture, where tests live, how to add a screen.",
+      "appliesToIntents": ["fix_bug", "implement_feature"]
+    }
+  }
+}

@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Development Harness — Leadership Pitch</title>
+<style>
+  :root {
+    --bg: #0a0e14;
+    --bg2: #0f1622;
+    --panel: #141d2b;
+    --ink: #e6edf3;
+    --muted: #8b9bb0;
+    --dim: #5c6b80;
+    --accent: #4fd1c5;
+    --accent2: #7c9eff;
+    --warn: #f6c177;
+    --bad: #ff7a7a;
+    --good: #6fe0a8;
+    --line: #243245;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(1200px 800px at 70% -10%, #16243a 0%, var(--bg) 55%);
+    color: var(--ink);
+    font-family: var(--font);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  .deck { height: 100vh; width: 100vw; position: relative; }
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    padding: 5.5vh 7vw;
+    animation: fade .35s ease;
+  }
+  .slide.active { display: flex; }
+  @keyframes fade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  .eyebrow {
+    color: var(--accent);
+    font-size: clamp(12px, 1.1vw, 16px);
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    font-weight: 700;
+    margin-bottom: 1.4vh;
+  }
+  h1 { font-size: clamp(34px, 5.4vw, 76px); line-height: 1.04; font-weight: 800; letter-spacing: -.02em; }
+  h2 { font-size: clamp(26px, 3.6vw, 50px); line-height: 1.08; font-weight: 800; letter-spacing: -.015em; margin-bottom: 2.6vh; }
+  h2 .accent { color: var(--accent); }
+  p.lead { font-size: clamp(17px, 1.9vw, 27px); color: var(--muted); line-height: 1.5; max-width: 60ch; }
+  p.lead strong { color: var(--ink); }
+  .thesis {
+    margin-top: 3vh;
+    font-size: clamp(20px, 2.6vw, 38px);
+    font-weight: 700;
+    line-height: 1.25;
+    max-width: 24ch;
+  }
+  .thesis .accent { color: var(--accent); }
+  .sub { color: var(--dim); margin-top: 3vh; font-size: clamp(13px, 1.2vw, 17px); letter-spacing: .04em; }
+
+  ul.points { list-style: none; display: flex; flex-direction: column; gap: 1.7vh; max-width: 64ch; }
+  ul.points li { font-size: clamp(15px, 1.7vw, 23px); line-height: 1.4; color: var(--muted); padding-left: 1.6em; position: relative; }
+  ul.points li::before { content: "▸"; color: var(--accent); position: absolute; left: 0; top: 0; }
+  ul.points li strong { color: var(--ink); }
+
+  .grid { display: grid; gap: 2vh 2.4vw; }
+  .cards2 { grid-template-columns: 1fr 1fr; }
+  .cards3 { grid-template-columns: repeat(3, 1fr); }
+  .cards4 { grid-template-columns: repeat(2, 1fr); }
+  .card {
+    background: linear-gradient(180deg, var(--panel), var(--bg2));
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 2.4vh 1.9vw;
+  }
+  .card h3 { font-size: clamp(16px, 1.6vw, 22px); margin-bottom: .9vh; color: var(--ink); }
+  .card h3 .tag { color: var(--accent); font-family: var(--mono); font-size: .8em; }
+  .card p { color: var(--muted); font-size: clamp(13px, 1.3vw, 18px); line-height: 1.4; }
+  .card.endcap { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .card.endcap h3 { color: var(--accent); }
+
+  .pipeline { display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; margin: 2vh 0; }
+  .stage {
+    flex: 1 1 0;
+    min-width: 100px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1.6vh .6vw;
+    text-align: center;
+    position: relative;
+    margin: 0 .35vw;
+  }
+  .stage .n { color: var(--accent2); font-family: var(--mono); font-size: clamp(11px,1vw,14px); }
+  .stage .t { font-weight: 700; font-size: clamp(13px,1.3vw,18px); margin-top: .4vh; }
+  .stage .d { color: var(--dim); font-size: clamp(10px,.95vw,13px); margin-top: .5vh; line-height: 1.3; }
+  .stage.endcap { border-color: var(--accent); box-shadow: 0 0 22px -8px var(--accent); }
+  .stage.endcap .t { color: var(--accent); }
+  .endlabel { text-align: center; color: var(--accent); font-size: clamp(12px,1.2vw,16px); letter-spacing: .15em; text-transform: uppercase; font-weight: 700; margin-bottom: 1.6vh; }
+
+  .asciibox {
+    font-family: var(--mono);
+    background: #060a10;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 2.6vh 2vw;
+    color: var(--muted);
+    font-size: clamp(11px, 1.15vw, 16px);
+    line-height: 1.7;
+    white-space: pre;
+    overflow-x: auto;
+  }
+  .asciibox .a { color: var(--accent); }
+  .asciibox .b { color: var(--accent2); }
+  .asciibox .w { color: var(--warn); }
+
+  table.t { border-collapse: collapse; width: 100%; font-size: clamp(13px, 1.35vw, 20px); }
+  table.t th, table.t td { text-align: left; padding: 1.3vh 1vw; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.t th { color: var(--accent); font-size: clamp(11px,1.1vw,15px); letter-spacing: .1em; text-transform: uppercase; }
+  table.t td strong { color: var(--ink); }
+  table.t td { color: var(--muted); }
+  .pat { font-family: var(--mono); color: var(--accent2); }
+
+  .metricrow { display: flex; gap: 2.4vw; flex-wrap: wrap; margin-top: 1vh; }
+  .metric { flex: 1 1 200px; background: linear-gradient(180deg, var(--panel), var(--bg2)); border: 1px solid var(--line); border-radius: 14px; padding: 3vh 1.6vw; }
+  .metric .big { font-size: clamp(30px, 4.4vw, 64px); font-weight: 800; color: var(--accent); line-height: 1; letter-spacing: -.02em; }
+  .metric .lbl { color: var(--muted); font-size: clamp(13px,1.3vw,18px); margin-top: 1.4vh; line-height: 1.35; }
+
+  .phases { display: flex; flex-direction: column; gap: 1.3vh; }
+  .phase { display: grid; grid-template-columns: auto 1fr auto; gap: 1.4vw; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 1.6vh 1.4vw; }
+  .phase .pid { font-family: var(--mono); font-weight: 800; color: var(--accent2); font-size: clamp(14px,1.5vw,22px); white-space: nowrap; }
+  .phase .pgoal { color: var(--ink); font-weight: 600; font-size: clamp(13px,1.35vw,20px); }
+  .phase .pgoal span { display: block; color: var(--dim); font-weight: 400; font-size: clamp(11px,1.1vw,15px); margin-top: .3vh; }
+  .phase .pmetric { color: var(--accent); font-size: clamp(12px,1.2vw,17px); text-align: right; max-width: 26ch; font-weight: 600; }
+
+  code { font-family: var(--mono); background: #060a10; border: 1px solid var(--line); border-radius: 6px; padding: .12em .45em; color: var(--accent); font-size: .9em; }
+
+  .hud { position: fixed; bottom: 2.4vh; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 0 7vw; pointer-events: none; z-index: 10; }
+  .hud .name { color: var(--dim); font-size: 13px; letter-spacing: .12em; text-transform: uppercase; }
+  .counter { color: var(--muted); font-family: var(--mono); font-size: 14px; }
+  .progress { position: fixed; top: 0; left: 0; height: 3px; background: var(--accent); transition: width .3s ease; z-index: 11; }
+  .hint { position: fixed; bottom: 2.4vh; left: 50%; transform: translateX(-50%); color: var(--dim); font-size: 12px; letter-spacing: .08em; z-index: 10; }
+
+  .footnote { color: var(--dim); font-size: clamp(11px,1.1vw,15px); margin-top: 2.4vh; line-height: 1.5; }
+  .pill { display: inline-block; background: rgba(79,209,197,.12); border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; padding: .3em .9em; font-size: clamp(11px,1.1vw,15px); font-weight: 600; margin-bottom: 2vh; }
+  .ask { font-size: clamp(18px, 2.1vw, 30px); line-height: 1.45; max-width: 50ch; color: var(--muted); }
+  .ask strong { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<div class="deck" id="deck">
+
+  <!-- 1 TITLE -->
+  <section class="slide active">
+    <div class="eyebrow">Engineering Leadership · Proposal</div>
+    <h1>Adopt an AI&nbsp;Development<br>Harness, Org-Wide</h1>
+    <p class="thesis">The model is a commodity.<br><span class="accent">The system around it is the moat.</span></p>
+    <p class="sub">TypeScript backend · iOS frontend · AWS &nbsp;|&nbsp; A harness takes a ticket → plans → codes → verifies → reviews → opens a PR, escalating only when it genuinely needs a human.</p>
+  </section>
+
+  <!-- 2 PROBLEM -->
+  <section class="slide">
+    <div class="eyebrow">The problem</div>
+    <h2>Faster autocomplete is not <span class="accent">org throughput</span></h2>
+    <ul class="points">
+      <li><strong>Cursor / Copilot make one dev faster at one task.</strong> Real value — but it does not compound into team-level velocity.</li>
+      <li><strong>A new agent hits the same day-one problems as a new hire:</strong> install tools, find the right repo, learn how to run and test the app, know who to ask.</li>
+      <li><strong>None of that is solved by a better model.</strong> It is solved by the system wrapped around it. Buying more model is not the unlock.</li>
+    </ul>
+    <p class="footnote">So stop optimizing the prompt. Start building the system.</p>
+  </section>
+
+  <!-- 3 REFRAME -->
+  <section class="slide">
+    <div class="eyebrow">The reframe</div>
+    <h2>A pipeline with two <span class="accent">load-bearing endcaps</span></h2>
+    <div class="asciibox"><span class="a">1 INTAKE</span> → 2 PLAN → 3 ISOLATE → 4 EXECUTE → <span class="a">5 VERIFY</span> → 6 REVIEW → 7 SHIP → 8 LEARN
+  <span class="a">▲</span>                                              <span class="a">▲</span>
+  garbage in, garbage out                       no independent verification ⇒
+  <span class="w">(hardest INPUT problem)</span>                       a human runs the app on every PR
+                                                <span class="w">(hardest OUTPUT problem — velocity capped)</span></div>
+    <ul class="points" style="margin-top:2.4vh">
+      <li><strong>Intake.</strong> A vague ticket produces plausible-but-wrong code.</li>
+      <li><strong>Verification.</strong> Without it, a human babysits every task — and the whole system collapses back to fancy autocomplete. Everything between the endcaps is mostly engineering.</li>
+    </ul>
+  </section>
+
+  <!-- 4 WORKFLOW -->
+  <section class="slide">
+    <div class="eyebrow">The workflow</div>
+    <h2>Eight stages, built in order</h2>
+    <div class="endlabel">— Intake &amp; Verification are the load-bearing endcaps —</div>
+    <div class="pipeline">
+      <div class="stage endcap"><div class="n">01</div><div class="t">Intake</div><div class="d">Normalize every channel → one work packet</div></div>
+      <div class="stage"><div class="n">02</div><div class="t">Plan</div><div class="d">Route to repo, confidence-gate</div></div>
+      <div class="stage"><div class="n">03</div><div class="t">Isolate</div><div class="d">Ephemeral workspace per task</div></div>
+      <div class="stage"><div class="n">04</div><div class="t">Execute</div><div class="d">Agent SDK under a preset allowlist</div></div>
+      <div class="stage endcap"><div class="n">05</div><div class="t">Verify ★</div><div class="d">Independent AC test, end-to-end</div></div>
+      <div class="stage"><div class="n">06</div><div class="t">Review</div><div class="d">Separate policy + semantic pass</div></div>
+      <div class="stage"><div class="n">07</div><div class="t">Ship</div><div class="d">Draft PR, never merge</div></div>
+      <div class="stage"><div class="n">08</div><div class="t">Learn</div><div class="d">Labels, traces, corrections→rules</div></div>
+    </div>
+    <p class="footnote">Each stage is useless without the one before it. Get the endcaps right for one surface, one repo type — then scale out.</p>
+  </section>
+
+  <!-- 5 SYSTEM NOT TOOL -->
+  <section class="slide">
+    <div class="eyebrow">Why it is a system, not a tool</div>
+    <h2>The closed loop</h2>
+    <div class="grid cards4">
+      <div class="card"><h3>Independent review</h3><p>A separate LLM pass evaluates every diff. The executor never grades its own homework.</p></div>
+      <div class="card endcap"><h3>AC verification ★</h3><p>An independent agent builds the branch and tests the <em>original</em> acceptance criteria end-to-end — not just unit tests.</p></div>
+      <div class="card"><h3>Corrections → rules</h3><p>When a human fixes a systemic mistake, it is promoted to a global skill. The same mistake never recurs.</p></div>
+      <div class="card"><h3>Friction flagging</h3><p>Agents surface missing tools / unclear instructions on the way out. The good ones become policy.</p></div>
+    </div>
+    <p class="footnote"><strong style="color:var(--ink)">Every human interaction makes the system smarter.</strong> That is the difference from any IDE plugin.</p>
+  </section>
+
+  <!-- 6 DIFFERENTIATORS -->
+  <section class="slide">
+    <div class="eyebrow">Differentiators worth scaling</div>
+    <h2>Where the leverage <span class="accent">actually</span> lives</h2>
+    <div class="grid cards2">
+      <div class="card"><h3>Intents as presets — <span class="tag">constraint is a feature</span></h3><p>Each kind of work bundles { model, budget, max_turns, allowed_tools, can_open_pr }. A narrow tool surface shrinks blast radius and stops wandering.</p></div>
+      <div class="card"><h3>Confidence-gated routing</h3><p>Below a 0.6 threshold the router escalates instead of guessing. A confident wrong repo is worse than an honest escalation.</p></div>
+      <div class="card"><h3>Dumb runner, smart orchestrator</h3><p>The thing that runs the agent stays thin and swappable. The value — routing, policy, verdicts, learning — lives in the control plane.</p></div>
+      <div class="card"><h3>Skills as the proprietary moat</h3><p>Versioned markdown conventions in a registry, PR'd and owned by teams. One team's hard-won conventions become every agent's default.</p></div>
+    </div>
+  </section>
+
+  <!-- 7 GOVERNANCE -->
+  <section class="slide">
+    <div class="eyebrow">Governance &amp; risk</div>
+    <h2>Three oversight boundaries <span class="accent">— EU AI Act Art. 14</span></h2>
+    <table class="t">
+      <thead><tr><th>Boundary</th><th>Pattern</th><th>How</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Task execution</strong></td><td class="pat">Human-on-the-loop</td><td>Runs autonomously, escalates on exceptions.</td></tr>
+        <tr><td><strong>System governance</strong></td><td class="pat">Human-in-command</td><td>Humans own policy, scope, authority, stop conditions.</td></tr>
+        <tr><td><strong>Merge / deploy</strong></td><td class="pat">Human-in-the-loop</td><td><strong>Agents open PRs, never merge.</strong> Nothing reaches production without approval.</td></tr>
+      </tbody>
+    </table>
+    <p class="footnote">Agents never push to protected branches; branches are prefixed <code>agent/TICKET-id</code> for traceability. This de-risks the "autonomous agents" conversation up front.</p>
+  </section>
+
+  <!-- 8 STACK FIT -->
+  <section class="slide">
+    <div class="eyebrow">Our stack fit</div>
+    <h2>It maps cleanly onto what we run</h2>
+    <div class="grid cards3">
+      <div class="card"><h3>TS backend → Fargate</h3><p>ECS Fargate, read-only root FS, scale to zero. Same Claude Agent SDK (TypeScript) the team can read and extend.</p></div>
+      <div class="card"><h3>State &amp; infra</h3><p>RDS Postgres for tasks/verdicts/labels. Secrets Manager. All Terraform, auto-deploy on merge.</p></div>
+      <div class="card endcap"><h3>iOS → EC2 Mac ⚠</h3><p>The one genuinely net-new item: <code>mac2.metal</code> + baked Xcode AMI for build &amp; simulator verify. A <em>planned, pooled cost line</em> — not a Phase-3 surprise.</p></div>
+    </div>
+    <p class="footnote">The single biggest new-stack difference is that iOS verification needs macOS compute. We plan that line item (warm pool, 24h min allocation) in Phase 0, not when it bites us in Phase 3.</p>
+  </section>
+
+  <!-- 9 EVIDENCE -->
+  <section class="slide">
+    <div class="eyebrow">Evidence it works</div>
+    <h2>Proven on the origin system</h2>
+    <div class="metricrow">
+      <div class="metric"><div class="big">~3×</div><div class="lbl">cost reduction from prompt caching, at 93–98% cache hit rates</div></div>
+      <div class="metric"><div class="big">170</div><div class="lbl">initiatives t-shirt-sized in ~20 min (vs. ~3 days) via fan-out child agents</div></div>
+      <div class="metric"><div class="big">5×</div><div class="lbl">one dev supervising 5 agents = 5 things in parallel, not 5× faster at one</div></div>
+    </div>
+    <p class="footnote">Distilled from <code>trevor-agents</code> — a fully-implemented orchestrator: ECS Fargate control plane, ephemeral workers, 11 intent presets, a 6-tier confidence-gated repo resolver, Langfuse tracing, and the closed learning loop already in production.</p>
+  </section>
+
+  <!-- 10 ROLLOUT -->
+  <section class="slide">
+    <div class="eyebrow">The phased rollout</div>
+    <h2>Fund Phase N · prove the metric · earn Phase&nbsp;N+1</h2>
+    <div class="phases">
+      <div class="phase"><div class="pid">Phase 0</div><div class="pgoal">Pilot<span>One repo, one intent (fix_bug), humans review every line</span></div><div class="pmetric">A merged agent PR</div></div>
+      <div class="phase"><div class="pid">Phase 1</div><div class="pgoal">Constrain + Review<span>2–3 intent presets + independent review pass</span></div><div class="pmetric">% PRs passing review with zero human edits ↑</div></div>
+      <div class="phase"><div class="pid">Phase 2</div><div class="pgoal">Org knowledge + observability<span>Skill registry + Langfuse + multi-repo routing</span></div><div class="pmetric">Routing accuracy + a dashboard leaders open</div></div>
+      <div class="phase"><div class="pid">Phase 3</div><div class="pgoal">Verification endcap<span>Backend AC verify, then iOS-on-macOS — the velocity unlock</span></div><div class="pmetric">% PRs approvable without running the app</div></div>
+      <div class="phase"><div class="pid">Phase 4</div><div class="pgoal">Closed loop + scale<span>Corrections→rules, warm pools, multi-channel intake</span></div><div class="pmetric">Escalation rate trending down</div></div>
+    </div>
+  </section>
+
+  <!-- 11 WHAT WE HAVE -->
+  <section class="slide">
+    <div class="eyebrow">What we have already</div>
+    <span class="pill">Not slide-ware</span>
+    <h2>A working, typechecked starter kit</h2>
+    <p class="lead"><strong>ai-harness-kit</strong> — real, compilable TypeScript + Terraform with the full 8-stage architecture and contracts already wired. <code>zod</code> schemas are the single source of truth every stage imports.</p>
+    <ul class="points" style="margin-top:2.6vh">
+      <li><strong>Orchestrator, worker, verify, review, observability</strong> packages — each mapped to its stage.</li>
+      <li><strong>Clearly-marked <code>TODO(...)</code></strong> at every account-specific seam (API key, repo auth, DB URL, EC2 Mac).</li>
+      <li><strong>Runs the control loop locally today.</strong> Clone it, fill the TODOs, submit a task with <code>curl</code>.</li>
+    </ul>
+  </section>
+
+  <!-- 12 ASK -->
+  <section class="slide">
+    <div class="eyebrow">The ask</div>
+    <h2>Fund Phase 0 — and watch the <span class="accent">numbers</span></h2>
+    <p class="ask"><strong>Fund the pilot:</strong> one champion repo, <code>fix_bug</code> only, human on everything. Adopt the trust dashboard from day one. Trust is earned with numbers, not demos.</p>
+    <div class="metricrow" style="margin-top:3vh">
+      <div class="metric"><div class="big" style="font-size:clamp(22px,2.6vw,38px)">Merge rate</div><div class="lbl">are agent PRs good enough to ship?</div></div>
+      <div class="metric"><div class="big" style="font-size:clamp(22px,2.6vw,38px)">Human-edit rate</div><div class="lbl">how much do we touch them?</div></div>
+      <div class="metric"><div class="big" style="font-size:clamp(22px,2.6vw,38px)">Escalation rate</div><div class="lbl">trending down as rules accumulate?</div></div>
+      <div class="metric"><div class="big" style="font-size:clamp(22px,2.6vw,38px)">Cost / task</div><div class="lbl">what does each PR cost us?</div></div>
+    </div>
+  </section>
+
+</div>
+
+<div class="hud">
+  <span class="name">AI Development Harness</span>
+  <span class="counter"><span id="cur">1</span> / <span id="tot">12</span></span>
+</div>
+<div class="hint" id="hint">← → / space to navigate</div>
+
+<script>
+  (function () {
+    var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+    var idx = 0;
+    var total = slides.length;
+    document.getElementById('tot').textContent = total;
+    var progress = document.getElementById('progress');
+    var cur = document.getElementById('cur');
+    var hint = document.getElementById('hint');
+    var hintTimer = setTimeout(function () { hint.style.display = 'none'; }, 4000);
+
+    function show(n) {
+      idx = Math.max(0, Math.min(total - 1, n));
+      slides.forEach(function (s, i) { s.classList.toggle('active', i === idx); });
+      cur.textContent = idx + 1;
+      progress.style.width = ((idx + 1) / total * 100) + '%';
+    }
+    function next() { show(idx + 1); }
+    function prev() { show(idx - 1); }
+
+    document.addEventListener('keydown', function (e) {
+      switch (e.key) {
+        case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown':
+          e.preventDefault(); next(); break;
+        case 'ArrowLeft': case 'ArrowUp': case 'PageUp':
+          e.preventDefault(); prev(); break;
+        case 'Home': e.preventDefault(); show(0); break;
+        case 'End': e.preventDefault(); show(total - 1); break;
+      }
+    });
+    document.addEventListener('click', function (e) {
+      if (e.clientX < window.innerWidth * 0.25) { prev(); } else { next(); }
+    });
+    show(0);
+  })();
+</script>
+</body>
+</html>

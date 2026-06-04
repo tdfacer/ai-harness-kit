@@ -1,0 +1,36 @@
+{
+  "name": "@harness/review",
+  "version": "0.1.0",
+  "description": "Independent review pass (Playbook Stage 6): a fast deterministic policy gate plus a separate semantic LLM review, an auto-revision loop, and a human-escalation summary. The executor never reviews its own work.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./policy-checks": "./src/policy-checks.ts",
+    "./semantic-review": "./src/semantic-review.ts",
+    "./review": "./src/review.ts",
+    "./auto-revise": "./src/auto-revise.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@harness/contracts": "*",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

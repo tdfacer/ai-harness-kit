@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ai-harness-kit — Architecture</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0c0e17;
+    --surface: #13152080;
+    --surface-solid: #161828;
+    --surface-2: #1b1e30;
+    --border: #1e2236;
+    --border-light: #252840;
+    --text: #c8d0e0;
+    --text-muted: #6b7494;
+    --text-bright: #e8eaf6;
+    --text-dim: #4a5070;
+
+    /* stage accents */
+    --intake: #e0900c;     /* endcap — load-bearing */
+    --plan:   #3b82f6;
+    --isolate:#06b6d4;
+    --execute:#22c55e;
+    --verify: #ef4444;     /* endcap — load-bearing */
+    --review: #a855f7;
+    --ship:   #ec4899;
+    --learn:  #14b8a6;
+
+    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 15% -5%, #141832 0%, transparent 55%),
+      radial-gradient(1000px 500px at 95% 0%, #1a1226 0%, transparent 50%),
+      var(--bg);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.45;
+    min-height: 100vh;
+  }
+
+  .page {
+    max-width: 1580px;
+    margin: 0 auto;
+    padding: 30px 30px 70px;
+  }
+
+  code, .mono { font-family: var(--mono); }
+
+  /* ─── HEADER ─────────────────────────────────────────────── */
+  .page-header {
+    margin-bottom: 22px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .eyebrow {
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    color: var(--intake);
+    margin-bottom: 7px;
+  }
+  .page-header h1 {
+    font-size: 25px;
+    font-weight: 800;
+    color: var(--text-bright);
+    letter-spacing: -0.02em;
+    margin-bottom: 6px;
+  }
+  .page-header h1 .kit { color: var(--text-muted); font-weight: 600; }
+  .thesis {
+    font-size: 13px;
+    color: var(--text);
+    max-width: 880px;
+  }
+  .thesis .moat { color: var(--text-bright); font-weight: 700; }
+  .thesis .commodity { color: var(--text-muted); }
+
+  .legend {
+    display: flex;
+    gap: 9px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    align-items: center;
+  }
+  .legend-title {
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+    margin-right: 4px;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: #9aa0c0;
+  }
+  .legend-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+  .legend-line {
+    width: 20px;
+    height: 0;
+    border-top: 2px solid var(--text-muted);
+    flex-shrink: 0;
+  }
+  .legend-line.dashed { border-top-style: dashed; }
+  .legend-sep { color: var(--border-light); font-size: 14px; margin: 0 1px; }
+
+  .section-label {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--text-dim);
+    margin: 26px 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ─── 8-STAGE SPINE ─────────────────────────────────────── */
+  .endcap-band {
+    position: relative;
+    margin-top: 2px;
+  }
+  .endcap-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--intake);
+    background: #2a1d05;
+    border: 1px solid #5a3f0a;
+    border-radius: 999px;
+    padding: 4px 11px;
+    margin-bottom: 8px;
+  }
+  .endcap-tag .v { color: var(--verify); }
+
+  .spine {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+    align-items: stretch;
+  }
+  .stage {
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 11px 11px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .stage::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--ac);
+  }
+  .stage.endcap {
+    border-color: var(--ac);
+    box-shadow: 0 0 0 1px var(--ac), 0 6px 22px -8px var(--ac);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ac) 11%, var(--surface-solid)) 0%, var(--surface-solid) 60%);
+  }
+  .stage.endcap::before { height: 4px; }
+  .stage-num {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--ac);
+    color: #07090f;
+    font-size: 11px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 7px;
+  }
+  .stage h3 {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--text-bright);
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .stage .star { color: var(--verify); font-size: 12px; }
+  .stage .role {
+    font-size: 9.5px;
+    color: var(--text-muted);
+    margin: 3px 0 9px;
+    line-height: 1.35;
+  }
+  .stage .impl {
+    margin-top: auto;
+    border-top: 1px dashed var(--border-light);
+    padding-top: 8px;
+  }
+  .stage .impl .impl-label {
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+  .path {
+    display: block;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    color: var(--ac);
+    line-height: 1.5;
+    word-break: break-word;
+  }
+  .path .sub { color: var(--text-muted); }
+  .endcap-flag {
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ac);
+    background: color-mix(in srgb, var(--ac) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ac) 40%, transparent);
+    border-radius: 5px;
+    padding: 2px 6px;
+    display: inline-block;
+    margin-bottom: 6px;
+  }
+
+  .s-intake  { --ac: var(--intake); }
+  .s-plan    { --ac: var(--plan); }
+  .s-isolate { --ac: var(--isolate); }
+  .s-execute { --ac: var(--execute); }
+  .s-verify  { --ac: var(--verify); }
+  .s-review  { --ac: var(--review); }
+  .s-ship    { --ac: var(--ship); }
+  .s-learn   { --ac: var(--learn); }
+
+  /* contracts spanning bar */
+  .spanning {
+    margin-top: 6px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .span-bar {
+    background: linear-gradient(90deg, #15182a, #191d33);
+    border: 1px solid var(--border-light);
+    border-radius: 9px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .span-bar .span-icon {
+    font-size: 15px;
+    line-height: 1;
+  }
+  .span-bar .span-body { flex: 1; }
+  .span-bar .span-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-bright);
+  }
+  .span-bar .span-desc {
+    font-size: 9.5px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  .span-contracts { border-left: 3px solid #f59e0b; }
+  .span-contracts .span-title { color: #fbbf24; }
+  .span-skills { border-left: 3px solid #a371f7; }
+  .span-skills .span-title { color: #c084fc; }
+  .span-chips {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 5px;
+  }
+  .chip {
+    font-family: var(--mono);
+    font-size: 8.5px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #0f1120;
+    border: 1px solid var(--border-light);
+    color: var(--text);
+  }
+
+  /* ─── TOPOLOGY ──────────────────────────────────────────── */
+  .topo {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .topo-row {
+    display: grid;
+    grid-template-columns: 1.05fr 1.35fr;
+    gap: 18px;
+    align-items: stretch;
+  }
+  .node {
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 13px 15px;
+    position: relative;
+  }
+  .node .node-badge {
+    display: inline-block;
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+  .node h4 {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text-bright);
+  }
+  .node .node-sub {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    margin-bottom: 9px;
+  }
+  .node .node-sub code { color: var(--text); font-size: 9.5px; }
+
+  .badge-intake { background:#2a1d05; color:var(--intake); border:1px solid #5a3f0a; }
+  .badge-orch   { background:#0d1a30; color:#60a5fa; border:1px solid #163d6e; }
+  .badge-worker { background:#0d2818; color:#4ade80; border:1px solid #1a5028; }
+  .badge-mac    { background:#1a1030; color:#c084fc; border:1px solid #4a2d80; }
+
+  .surface-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .api-card {
+    border-radius: 8px;
+    padding: 9px 10px;
+    border: 1px solid var(--border-light);
+    background: #11141f;
+  }
+  .api-card .api-mount {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  .api-card.human .api-mount { color: #60a5fa; }
+  .api-card.worker .api-mount { color: #4ade80; }
+  .api-card .api-tag {
+    font-size: 8.5px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .api-card .api-file {
+    font-family: var(--mono);
+    font-size: 8.5px;
+    color: var(--text-dim);
+    margin-top: 5px;
+  }
+
+  .pill-row { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+  .pill {
+    font-size: 9px;
+    font-family: var(--mono);
+    padding: 3px 8px;
+    border-radius: 5px;
+    background: #0f1120;
+    border: 1px solid var(--border-light);
+    color: var(--text);
+  }
+  .pill .m { color: var(--text-muted); }
+
+  .stack-note {
+    font-size: 9.5px;
+    color: var(--text-muted);
+    margin-top: 9px;
+    line-height: 1.5;
+  }
+  .stack-note strong { color: var(--text); }
+
+  /* connectors */
+  .conn-down {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6px 0;
+    grid-column: 1 / 2;
+  }
+  .conn-down .line {
+    width: 2px;
+    height: 16px;
+    background: linear-gradient(180deg, #60a5fa, #4ade80);
+  }
+  .conn-down .lbl {
+    font-size: 9px;
+    color: var(--text-muted);
+    margin: 4px 0;
+    text-align: center;
+  }
+  .conn-down .arrow { color: #4ade80; font-size: 13px; line-height: 1; }
+
+  /* HTTP contract block (right column) */
+  .contract {
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 13px 15px;
+    display: flex;
+    flex-direction: column;
+  }
+  .contract .ctitle {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-bright);
+    margin-bottom: 2px;
+  }
+  .contract .csub {
+    font-size: 9.5px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+  .contract .csub code { color: var(--text); }
+  .ep {
+    display: grid;
+    grid-template-columns: 46px 1fr auto;
+    gap: 9px;
+    align-items: center;
+    padding: 6px 0;
+    border-top: 1px solid var(--border);
+  }
+  .ep:first-of-type { border-top: none; }
+  .ep .verb {
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+    text-align: center;
+    padding: 2px 0;
+    border-radius: 4px;
+  }
+  .verb.get  { background:#0d2818; color:#4ade80; }
+  .verb.post { background:#2a1d05; color:#fbbf24; }
+  .ep .epath {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-bright);
+  }
+  .ep .epath .ret { color: var(--text-muted); font-size: 9px; }
+  .ep .edir {
+    font-size: 8.5px;
+    font-family: var(--mono);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .ep.human-ep { background: #0d1a3040; border-radius: 6px; }
+  .ep.human-ep .edir { color: #60a5fa; }
+  .contract .ctail {
+    font-size: 9px;
+    color: var(--text-muted);
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px dashed var(--border-light);
+    line-height: 1.5;
+  }
+  .contract .ctail strong { color: var(--text); }
+
+  /* worker step list */
+  .worker-steps {
+    list-style: none;
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .worker-steps li {
+    font-size: 10px;
+    display: flex;
+    gap: 7px;
+    align-items: baseline;
+  }
+  .worker-steps li .n {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: #4ade80;
+    flex-shrink: 0;
+    width: 12px;
+  }
+  .worker-steps li .t { color: var(--text); }
+  .worker-steps li .t code { color: var(--text-bright); font-size: 9.5px; }
+
+  /* ─── DATA FLOW ─────────────────────────────────────────── */
+  .dataflow {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 16px 14px;
+    overflow-x: auto;
+  }
+  .df-node {
+    flex: 1;
+    min-width: 120px;
+    text-align: center;
+    padding: 0 6px;
+    position: relative;
+  }
+  .df-node .df-shape {
+    border: 1.5px solid var(--dc);
+    border-radius: 8px;
+    padding: 9px 6px;
+    background: color-mix(in srgb, var(--dc) 10%, transparent);
+  }
+  .df-node .df-name {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--dc);
+  }
+  .df-node .df-stage {
+    font-size: 8.5px;
+    color: var(--text-muted);
+    margin-top: 3px;
+  }
+  .df-node .df-desc {
+    font-size: 8.5px;
+    color: var(--text-dim);
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+  .df-arrow {
+    flex: 0 0 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-dim);
+    font-size: 15px;
+    align-self: flex-start;
+    margin-top: 16px;
+  }
+  .df-wp  { --dc: var(--intake); }
+  .df-task{ --dc: #60a5fa; }
+  .df-plan{ --dc: var(--plan); }
+  .df-ver { --dc: var(--verify); }
+  .df-rev { --dc: var(--review); }
+  .df-lab { --dc: var(--learn); }
+
+  /* ─── OVERSIGHT ─────────────────────────────────────────── */
+  .oversight {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .ov-card {
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 13px 15px;
+    border-top: 3px solid var(--oc);
+  }
+  .ov-card .ov-where {
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .ov-card .ov-pattern {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--oc);
+    margin-bottom: 7px;
+  }
+  .ov-card .ov-body {
+    font-size: 10.5px;
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .ov-card .ov-code {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--text-muted);
+    margin-top: 9px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border-light);
+  }
+  .ov-card .ov-code code { color: var(--text); }
+  .ov-onloop  { --oc: var(--execute); }
+  .ov-command { --oc: var(--plan); }
+  .ov-inloop  { --oc: var(--ship); }
+
+  /* ─── FOOTER ────────────────────────────────────────────── */
+  .footer-notes {
+    margin-top: 26px;
+    padding: 12px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 10px;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+  .footer-notes strong { color: var(--text); }
+  .footer-notes code { color: var(--text); font-size: 9.5px; }
+
+  /* ─── RESPONSIVE ────────────────────────────────────────── */
+  @media (max-width: 1180px) {
+    .spine { grid-template-columns: repeat(4, 1fr); }
+    .topo-row { grid-template-columns: 1fr; }
+    .conn-down { grid-column: auto; }
+    .oversight { grid-template-columns: 1fr; }
+    .spanning { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 700px) {
+    .spine { grid-template-columns: repeat(2, 1fr); }
+    .surface-split { grid-template-columns: 1fr; }
+  }
+
+  @media print {
+    body { background: #fff; color: #222; }
+    .page { padding: 12px; }
+    .node, .stage, .contract, .dataflow, .ov-card, .span-bar, .legend, .footer-notes {
+      background: #fafafa; border-color: #ddd;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ═══════ HEADER ═══════ -->
+  <div class="page-header">
+    <div class="eyebrow">ai-harness-kit · portable AI development harness</div>
+    <h1>System Architecture <span class="kit">— TypeScript backend · iOS frontend · AWS</span></h1>
+    <p class="thesis">
+      <span class="commodity">The model is a commodity.</span>
+      <span class="moat">The system wrapped around it is the moat.</span>
+      &nbsp;Take a ticket, plan it, write code in isolation, <em>independently verify it against the
+      original acceptance criteria</em>, review it, open a draft PR — escalate to a human only when it
+      genuinely needs one. Every human interaction makes it smarter.
+    </p>
+
+    <div class="legend">
+      <span class="legend-title">Legend</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#2a1d05;border:1.5px solid var(--intake)"></span>Load-bearing endcap</span>
+      <span class="legend-sep">|</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#0d1a30;border:1.5px solid #1f6feb"></span>Orchestrator (Fargate)</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#0d2818;border:1.5px solid #238636"></span>Worker (Fargate, ephemeral)</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#1a1030;border:1.5px solid #a371f7"></span>EC2 Mac (iOS verify)</span>
+      <span class="legend-sep">|</span>
+      <span class="legend-item"><span class="legend-line"></span>data / launch</span>
+      <span class="legend-item"><span class="legend-line dashed"></span>worker reaches OUT (HTTP)</span>
+    </div>
+  </div>
+
+  <!-- ═══════ 8-STAGE SPINE ═══════ -->
+  <div class="section-label">The 8-Stage Pipeline — directory map</div>
+  <div class="endcap-band">
+    <span class="endcap-tag">★ Intake &amp; <span class="v">Verify</span> are the load-bearing endcaps — garbage in / unverified out each independently caps velocity at "a human babysits every task"</span>
+  </div>
+  <div class="spine">
+
+    <!-- 1 INTAKE -->
+    <div class="stage endcap s-intake">
+      <span class="endcap-flag">★ Endcap · hardest input</span>
+      <span class="stage-num">1</span>
+      <h3>Intake</h3>
+      <p class="role">Normalize every channel — Jira / Linear / GitHub / API / mobile — into one structured WorkPacket.</p>
+      <div class="impl">
+        <div class="impl-label">implemented in</div>
+        <span class="path">apps/orchestrator/src/<br>routes.ts<span class="sub"> — POST /tasks<br>+ webhook adapters</span></span>
+      </div>
+    </div>
+
+    <!-- 2 PLAN -->
+    <div class="stage s-plan">
+      <span class="stage-num">2</span>
+      <h3>Plan</h3>
+      <p class="role">Classify intent, route to the right repo/branch, pick a preset, gate on confidence.</p>
+      <div class="impl">
+        <div class="impl-label">implemented in</div>
+        <span class="path">apps/orchestrator/src/<br>intent-classifier.ts<br>repo-router.ts<br>presets.ts</span>
+      </div>
+    </div>
+
+    <!-- 3 ISOLATE -->
+    <div class="stage s-isolate">
+      <span class="stage-num">3</span>
+      <h3>Isolate</h3>
+      <p class="role">Spin a disposable, read-only-root workspace; clone repo; cut an <code>agent/&lt;id&gt;</code> branch.</p>
+      <div class="impl">
+        <div class="impl-label">implemented in</div>
+        <span class="path">infra/<span class="sub"> (Fargate + EC2 Mac)</span><br>apps/worker/Dockerfile</span>
+      </div>
+    </div>
+
+    <!-- 4 EXECUTE -->
+    <div class="stage s-execute">
+      <span class="stage-num">4</span>
+      <h3>Execute</h3>
+      <p class="role">Claude Agent SDK runs inside the preset's tool allowlist — the allowlist <em>is</em> the blast radius.</p>
+      <div class="impl">
+        <div class="impl-label">implemented in</div>
+        <span class="path">apps/worker/src/<br>run-task.ts<br>preset-to-options.ts<br>supervisor-hook.ts</span>
+      </div>
+    </div>
+
+    <!-- 5 VERIFY -->
+    <div class="stage endcap s-verify">
+      <span class="endcap-flag">★ Endcap · the velocity unlock</span>
+      <span class="stage-num">5</span>
+      <h3>Verify <span class="star">★</span></h3>
+      <p class="role">Independently test the <em>original acceptance criteria</em> end-to-end. Backend &amp; iOS both return a <code>Verdict</code>. A fail blocks the PR.</p>
+      <div class="impl">
+        <div class="impl-label">implemented in</div>
+        <span class="path">packages/verify/<br>backend-verify.ts<br>ios-verify.ts<span class="sub"> (EC2 Mac)</span></span>
+      </div>
+    </div>
+
+    <!-- 6 REVIEW -->
+    <div class="stage s-review">
+      <span class="stage-num">6</span>
+      <h3>Review</h3>
+      <p class="role">Independent pass — never the executor grading itself. Deterministic policy checks + semantic LLM; auto-revision loop.</p>
+      <div class="impl">
+        <div class="impl-label">implemented in</div>
+        <span class="path">packages/review/<span class="sub"><br>policy + semantic<br>→ ReviewResult</span></span>
+      </div>
+    </div>
+
+    <!-- 7 SHIP -->
+    <div class="stage s-ship">
+      <span class="stage-num">7</span>
+      <h3>Ship</h3>
+      <p class="role">Generate a PR description, open a <strong>draft</strong> PR on the correct base. Never merges, never touches protected branches.</p>
+      <div class="impl">
+        <div class="impl-label">implemented in</div>
+        <span class="path">apps/worker/src/<br>git.ts<span class="sub"> — draft PR only</span></span>
+      </div>
+    </div>
+
+    <!-- 8 LEARN -->
+    <div class="stage s-learn">
+      <span class="stage-num">8</span>
+      <h3>Learn</h3>
+      <p class="role">Label every task; push as scores. Corrections become rules. The trust dashboard leaders watch.</p>
+      <div class="impl">
+        <div class="impl-label">implemented in</div>
+        <span class="path">packages/observability/<span class="sub"><br>Langfuse/OTel,<br>labels, dashboard</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- spanning layers -->
+  <div class="spanning">
+    <div class="span-bar span-contracts">
+      <span class="span-icon">📐</span>
+      <div class="span-body">
+        <div class="span-title">packages/contracts/ — single source of truth (spans all 8 stages)</div>
+        <div class="span-desc">zod schemas + inferred types; every package imports <code>@harness/contracts</code> and validates at each trust boundary. No component invents its own shape.</div>
+        <div class="span-chips">
+          <span class="chip">WorkPacket</span>
+          <span class="chip">IntentPreset</span>
+          <span class="chip">Task</span>
+          <span class="chip">Verdict</span>
+          <span class="chip">ReviewResult</span>
+          <span class="chip">TaskLabels</span>
+        </div>
+      </div>
+    </div>
+    <div class="span-bar span-skills">
+      <span class="span-icon">📚</span>
+      <div class="span-body">
+        <div class="span-title">skills/ — versioned org-convention registry (read at Stage 4)</div>
+        <div class="span-desc">Markdown conventions the agent reads ("how we write PRs," "our auth pattern"). PR'd and owned by teams — the proprietary moat, not copy-paste.</div>
+        <div class="span-chips">
+          <span class="chip">org conventions</span>
+          <span class="chip">versioned</span>
+          <span class="chip">team-owned</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ PROCESS TOPOLOGY ═══════ -->
+  <div class="section-label">Process Topology &amp; the worker ↔ orchestrator HTTP contract</div>
+  <div class="topo">
+
+    <!-- INTAKE row -->
+    <div class="topo-row">
+      <div class="node">
+        <span class="node-badge badge-intake">Intake channels</span>
+        <h4>Jira · Linear · GitHub · API · Mobile</h4>
+        <p class="node-sub">Webhook adapters normalize each entry point → one <code>POST /tasks</code> intake.</p>
+        <div class="pill-row">
+          <span class="pill">webhook</span>
+          <span class="pill">REST API</span>
+          <span class="pill">mobile tap</span>
+          <span class="pill"><span class="m">label:</span> agent-fix</span>
+        </div>
+      </div>
+      <div class="contract" style="justify-content:center">
+        <div class="ctitle">Human / intake surface — mounted at <code style="color:#60a5fa">/</code></div>
+        <div class="csub"><code>apps/orchestrator/src/routes.ts</code> · classify → route → apply preset → create Task</div>
+        <div class="ep human-ep">
+          <span class="verb post">POST</span>
+          <span class="epath">/tasks <span class="ret">→ creates Task</span></span>
+          <span class="edir">intake</span>
+        </div>
+        <div class="ep human-ep">
+          <span class="verb get">GET</span>
+          <span class="epath">/tasks · /tasks/:id <span class="ret">→ list / fetch</span></span>
+          <span class="edir">read</span>
+        </div>
+        <div class="ep human-ep">
+          <span class="verb post">POST</span>
+          <span class="epath">/tasks/:id/respond <span class="ret">→ running</span></span>
+          <span class="edir">unblock</span>
+        </div>
+        <div class="ep human-ep">
+          <span class="verb post">PATCH</span>
+          <span class="epath">/tasks/:id/labels <span class="ret">→ scores</span></span>
+          <span class="edir">learn loop</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="conn-down">
+      <div class="arrow">▼</div>
+      <div class="lbl">webhook adapters → intake</div>
+    </div>
+
+    <!-- ORCHESTRATOR row -->
+    <div class="topo-row">
+      <div class="node" style="border-color:#163d6e; box-shadow:0 0 0 1px #163d6e80">
+        <span class="node-badge badge-orch">Control plane · Fargate</span>
+        <h4>apps/orchestrator</h4>
+        <p class="node-sub">The <strong>smart</strong> control plane. All policy lives here: intake, intent, routing, presets, the durable record, the human + learning loop.</p>
+        <div class="surface-split">
+          <div class="api-card human">
+            <div class="api-mount">"/"</div>
+            <div class="api-tag">human + intake API</div>
+            <div class="api-file">routes.ts</div>
+          </div>
+          <div class="api-card worker">
+            <div class="api-mount">"/api"</div>
+            <div class="api-tag">worker callback API</div>
+            <div class="api-file">worker-routes.ts</div>
+          </div>
+        </div>
+        <p class="stack-note"><strong>TaskStore</strong> (RDS Postgres in prod) — both routers share one store, so a worker's status report and a human's label land on the same task row.</p>
+      </div>
+
+      <div class="contract">
+        <div class="ctitle">Worker callback API — mounted at <code style="color:#4ade80">/api</code></div>
+        <div class="csub">Worker has <strong style="color:#f87171">no inbound networking</strong> — it can only reach <em>out</em>. It pulls work, pushes status, long-polls for answers. <code>apps/orchestrator/src/worker-routes.ts</code></div>
+
+        <div class="ep">
+          <span class="verb get">GET</span>
+          <span class="epath">/api/tasks/:id/work <span class="ret">→ { packet, preset }</span></span>
+          <span class="edir">worker→orch</span>
+        </div>
+        <div class="ep">
+          <span class="verb post">POST</span>
+          <span class="epath">/api/tasks/:id/status <span class="ret">{ status, costUsd }</span></span>
+          <span class="edir">worker→orch</span>
+        </div>
+        <div class="ep">
+          <span class="verb post">POST</span>
+          <span class="epath">/api/tasks/:id/questions <span class="ret">→ { questionId }</span></span>
+          <span class="edir">worker→orch</span>
+        </div>
+        <div class="ep">
+          <span class="verb get">GET</span>
+          <span class="epath">…/questions/:qid/answer <span class="ret">→ { answer | null }</span></span>
+          <span class="edir">long-poll</span>
+        </div>
+        <div class="ep human-ep">
+          <span class="verb post">POST</span>
+          <span class="epath">…/questions/:qid/answer <span class="ret">{ answer }</span></span>
+          <span class="edir">human→orch</span>
+        </div>
+        <div class="ctail"><strong>Dumb runner, smart orchestrator:</strong> swap the SDK or the VCS and this contract surface doesn't move. The expensive, slowly-changing logic stays in one place; the disposable per-task thing stays disposable.</div>
+      </div>
+    </div>
+
+    <div class="conn-down">
+      <div class="arrow">▼</div>
+      <div class="lbl">orchestrator launches one worker per task</div>
+    </div>
+
+    <!-- WORKER row -->
+    <div class="topo-row">
+      <div class="node" style="border-color:#1a5028; box-shadow:0 0 0 1px #1a502880">
+        <span class="node-badge badge-worker">Ephemeral · Fargate</span>
+        <h4>apps/worker</h4>
+        <p class="node-sub">The <strong>dumb</strong> runner. Read-only root FS; writes only to <code>/workspace</code>. Boots, runs, reports back over HTTP, then dies.</p>
+        <ol class="worker-steps">
+          <li><span class="n">1</span><span class="t"><code>GET /api/…/work</code> → pull { packet, preset }</span></li>
+          <li><span class="n">2</span><span class="t">clone + cut <code>agent/&lt;id&gt;</code> branch</span></li>
+          <li><span class="n">3</span><span class="t">Claude Agent SDK · <code>allowedTools = preset.allowedTools</code></span></li>
+          <li><span class="n">4</span><span class="t"><code>POST …/status</code> on every transition</span></li>
+          <li><span class="n">5</span><span class="t">supervisor hook → <code>POST …/questions</code></span></li>
+          <li><span class="n">6</span><span class="t"><code>@harness/verify</code> → Verdict</span></li>
+          <li><span class="n">7</span><span class="t"><code>@harness/review</code> → ReviewResult</span></li>
+          <li><span class="n">8</span><span class="t">open <strong>DRAFT</strong> PR — never merge</span></li>
+        </ol>
+        <p class="stack-note">Files: <code>run-task.ts</code> · <code>preset-to-options.ts</code> · <code>supervisor-hook.ts</code> · <code>git.ts</code></p>
+      </div>
+
+      <div class="node" style="border-color:#4a2d80; box-shadow:0 0 0 1px #4a2d8080">
+        <span class="node-badge badge-mac">Off-Fargate compute</span>
+        <h4>EC2 Mac — the one net-new infra item</h4>
+        <p class="node-sub">iOS verification <strong>can't run on Fargate</strong> (needs Xcode + a simulator), so the iOS path in <code>@harness/verify</code> runs on a <code>mac2.metal</code> instance with a baked Xcode AMI.</p>
+        <div class="pill-row">
+          <span class="pill"><span class="m">infra/</span>ios-mac.tf</span>
+          <span class="pill">Xcode AMI</span>
+          <span class="pill">simulator</span>
+          <span class="pill">XCUITest / Maestro</span>
+          <span class="pill">warm pool</span>
+        </div>
+        <p class="stack-note"><strong>Backend verify</strong> runs in-Fargate (supertest against an ephemeral service + test DB). <strong>iOS verify</strong> routes here, builds the app, drives the simulator as a user would, and returns the <em>same</em> <code>Verdict</code> shape. Plan this line item early — Mac instances carry a 24h minimum allocation.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ DATA FLOW ═══════ -->
+  <div class="section-label">Data Flow — one shape per boundary, validated at each hop</div>
+  <div class="dataflow">
+    <div class="df-node df-wp">
+      <div class="df-shape">
+        <div class="df-name">WorkPacket</div>
+        <div class="df-stage">Stage 1 · Intake</div>
+      </div>
+      <div class="df-desc">intent, acceptanceCriteria, targetRepo, branch, constraints</div>
+    </div>
+    <div class="df-arrow">→</div>
+    <div class="df-node df-task">
+      <div class="df-shape">
+        <div class="df-name">Task</div>
+        <div class="df-stage">durable record</div>
+      </div>
+      <div class="df-desc">wraps one WorkPacket; accumulates plan, verdict, review, prUrl, cost, event log, labels</div>
+    </div>
+    <div class="df-arrow">→</div>
+    <div class="df-node df-plan">
+      <div class="df-shape">
+        <div class="df-name">plan</div>
+        <div class="df-stage">Stage 2 · Plan</div>
+      </div>
+      <div class="df-desc">surfaced before execution — cheapest human oversight</div>
+    </div>
+    <div class="df-arrow">→</div>
+    <div class="df-node df-ver">
+      <div class="df-shape">
+        <div class="df-name">Verdict</div>
+        <div class="df-stage">Stage 5 · Verify ★</div>
+      </div>
+      <div class="df-desc">surface, status (pass/fail/retryable), artifacts — backend &amp; iOS, same shape. fail blocks PR</div>
+    </div>
+    <div class="df-arrow">→</div>
+    <div class="df-node df-rev">
+      <div class="df-shape">
+        <div class="df-name">ReviewResult</div>
+        <div class="df-stage">Stage 6 · Review</div>
+      </div>
+      <div class="df-desc">independent pass; revise_and_retry loops feedback to the worker</div>
+    </div>
+    <div class="df-arrow">→</div>
+    <div class="df-node df-lab">
+      <div class="df-shape">
+        <div class="df-name">TaskLabels</div>
+        <div class="df-stage">Stage 8 · Learn</div>
+      </div>
+      <div class="df-desc">outcome, escalationQuality, reviewAccuracy → categorical scores</div>
+    </div>
+  </div>
+  <p class="stack-note" style="margin-top:6px"><code>Task.status</code> walks the pipeline: <code class="mono" style="color:var(--text-bright)">queued → planning → running → verifying → reviewing → (awaiting_human) → completed | failed</code></p>
+
+  <!-- ═══════ OVERSIGHT ═══════ -->
+  <div class="section-label">Three Human-Oversight Boundaries <span style="font-weight:600;text-transform:none;letter-spacing:0;color:var(--text-dim)">(maps to EU AI Act Article 14)</span></div>
+  <div class="oversight">
+    <div class="ov-card ov-onloop">
+      <div class="ov-where">at task execution</div>
+      <div class="ov-pattern">Human on-the-loop</div>
+      <div class="ov-body">The agent runs autonomously. The supervisor hook + cycling-failure detection escalate <em>only on exception</em> — a focused question answered from a phone in under 60 seconds.</div>
+      <div class="ov-code">in code: <code>apps/worker/src/supervisor-hook.ts</code> → <code>POST /api/…/questions</code></div>
+    </div>
+    <div class="ov-card ov-command">
+      <div class="ov-where">at system governance</div>
+      <div class="ov-pattern">Human in-command</div>
+      <div class="ov-body">Humans own the presets, the confidence gate, the policy checks, and the skills. Human-in-command corrections become durable rules — the same mistake never recurs.</div>
+      <div class="ov-code">in code: <code>presets.ts</code> · <code>repo-router.ts</code> · <code>packages/review</code> · <code>skills/</code></div>
+    </div>
+    <div class="ov-card ov-inloop">
+      <div class="ov-where">at merge / deploy</div>
+      <div class="ov-pattern">Human in-the-loop</div>
+      <div class="ov-body">No code ships without approval. The worker opens a <strong>draft</strong> PR and never merges or pushes to protected branches. The PR is the human handoff point.</div>
+      <div class="ov-code">in code: <code>apps/worker/src/git.ts</code> — draft PR only</div>
+    </div>
+  </div>
+
+  <!-- ═══════ FOOTER ═══════ -->
+  <div class="footer-notes">
+    <strong>Two core principles in the wiring.</strong>
+    <strong>(1) Dumb runner, smart orchestrator</strong> — all policy lives in <code>apps/orchestrator</code>; the worker pulls a fully-resolved <code>{ packet, preset }</code>, executes inside the preset's allowlist, and reports over HTTP. The contract surface doesn't move when you swap the SDK or VCS.
+    <strong>(2) One source of truth</strong> — <code>packages/contracts</code> defines every shared shape as a zod schema; every package validates at each trust boundary (HTTP intake, worker callback, DB load), so a <code>Verdict</code> from an iOS simulator and one from a backend test harness are the <em>same shape</em>.
+    <br><br>
+    <strong>Scaffold, not SaaS.</strong> Real, compilable TypeScript + Terraform with the architecture and contracts already wired; account-specific seams (API keys, repo auth, DB URL, EC2-Mac scheme) are marked <code>TODO(...)</code> throughout.
+    <em>Provenance:</em> distilled from the <code>trevor-agents</code> orchestrator (Python/EC2) and re-targeted to TypeScript/Fargate (+ EC2 Mac for iOS). Full rationale in <code>docs/ai-dev-harness-playbook.md</code>.
+  </div>
+
+</div>
+</body>
+</html>
