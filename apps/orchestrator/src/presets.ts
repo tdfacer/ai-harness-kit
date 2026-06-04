@@ -22,8 +22,10 @@ import {
  *   | implement_feature  | top   | $$$    | code+git+tests | yes |
  *   | run_tests          | cheap | $      | test + read    | no  |
  *
- * Model identifiers are kept as plain strings so the runner can map them to
- * whatever provider/SKU is configured. Swap these for your account's model IDs.
+ * Model identifiers are plain strings so the runner can map them to whatever
+ * provider/SKU is configured. These are current Anthropic model IDs as of this
+ * writing (claude-opus-4-8 / claude-sonnet-4-6 / claude-haiku-4-5) — update them
+ * to the IDs your account/provider exposes (e.g. Bedrock SKUs) if different.
  */
 
 // --- Tool name constants (plain strings the runner understands) -------------
@@ -45,8 +47,8 @@ export const INTENT_PRESETS: Record<IntentType, IntentPreset> = {
    */
   investigate: {
     intent: "investigate",
-    model: "claude-haiku",
-    plannerModel: "claude-haiku",
+    model: "claude-haiku-4-5",
+    plannerModel: "claude-haiku-4-5",
     maxBudgetUsd: 0.5,
     maxTurns: 20,
     executionMode: "analyze",
@@ -61,8 +63,8 @@ export const INTENT_PRESETS: Record<IntentType, IntentPreset> = {
    */
   fix_bug: {
     intent: "fix_bug",
-    model: "claude-sonnet",
-    plannerModel: "claude-haiku",
+    model: "claude-sonnet-4-6",
+    plannerModel: "claude-haiku-4-5",
     maxBudgetUsd: 3,
     maxTurns: 40,
     executionMode: "open_pr",
@@ -78,8 +80,8 @@ export const INTENT_PRESETS: Record<IntentType, IntentPreset> = {
    */
   implement_feature: {
     intent: "implement_feature",
-    model: "claude-opus",
-    plannerModel: "claude-sonnet",
+    model: "claude-opus-4-8",
+    plannerModel: "claude-sonnet-4-6",
     maxBudgetUsd: 10,
     maxTurns: 80,
     executionMode: "open_pr",
@@ -100,8 +102,8 @@ export const INTENT_PRESETS: Record<IntentType, IntentPreset> = {
    */
   run_tests: {
     intent: "run_tests",
-    model: "claude-haiku",
-    plannerModel: "claude-haiku",
+    model: "claude-haiku-4-5",
+    plannerModel: "claude-haiku-4-5",
     maxBudgetUsd: 1,
     maxTurns: 25,
     executionMode: "plan_only",

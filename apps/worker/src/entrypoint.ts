@@ -58,10 +58,13 @@ function makeLogger(taskId: string): (line: string) => void {
  */
 function makeGitRunner(log: (line: string) => void): GitRunner {
   return {
-    run(cmd: string, args: string[]): Promise<string> {
+    run(cmd: string, args: string[], opts?: { cwd?: string }): Promise<string> {
       return new Promise((resolve, reject) => {
-        log(`$ ${cmd} ${args.join(" ")}`);
-        const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+        log(`$ ${cmd} ${args.join(" ")}${opts?.cwd ? ` (cwd=${opts.cwd})` : ""}`);
+        const child = spawn(cmd, args, {
+          stdio: ["ignore", "pipe", "pipe"],
+          ...(opts?.cwd ? { cwd: opts.cwd } : {}),
+        });
         let stdout = "";
         let stderr = "";
         child.stdout.on("data", (d: Buffer) => (stdout += d.toString()));
@@ -86,8 +89,8 @@ function makeGitRunner(log: (line: string) => void): GitRunner {
  */
 function makeMockGitRunner(log: (line: string) => void): GitRunner {
   return {
-    run(cmd: string, args: string[]): Promise<string> {
-      log(`[dry-run] $ ${cmd} ${args.join(" ")}`);
+    run(cmd: string, args: string[], opts?: { cwd?: string }): Promise<string> {
+      log(`[dry-run] $ ${cmd} ${args.join(" ")}${opts?.cwd ? ` (cwd=${opts.cwd})` : ""}`);
       if (cmd === "gh" && args[0] === "pr" && args[1] === "create") {
         return Promise.resolve("https://github.com/dry-run/example/pull/1");
       }

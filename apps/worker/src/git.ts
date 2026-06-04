@@ -29,10 +29,14 @@ export const AGENT_BRANCH_PREFIX = "agent/";
  */
 export interface GitRunner {
   /**
-   * Run a command in the workspace. Throws on non-zero exit.
+   * Run a command. Throws on non-zero exit.
+   * @param opts.cwd directory to run in. REQUIRED for any command that operates
+   *   on an existing repo (fetch/checkout/add/commit/push/gh) — without it the
+   *   command runs in the worker's own dir, not the clone. `git clone` is the
+   *   exception: it runs in the parent and creates the workspace.
    * @returns trimmed stdout
    */
-  run(cmd: string, args: string[]): Promise<string>;
+  run(cmd: string, args: string[], opts?: { cwd?: string }): Promise<string>;
 }
 
 export interface GitContext {
@@ -82,17 +86,19 @@ export async function createAgentBranch(
   if (!branch.startsWith(AGENT_BRANCH_PREFIX)) {
     throw new Error(`Branch "${branch}" is missing required "${AGENT_BRANCH_PREFIX}" prefix.`);
   }
-  await ctx.runner.run("git", ["fetch", "origin", baseBranch]);
-  await ctx.runner.run("git", ["checkout", "-B", branch, `origin/${baseBranch}`]);
+  await ctx.runner.run("git", ["fetch", "origin", baseBranch], { cwd: ctx.workspace });
+  await ctx.runner.run("git", ["checkout", "-B", branch, `origin/${baseBranch}`], {
+    cwd: ctx.workspace,
+  });
   return branch;
 }
 
 /** Stage everything and commit. No-op safe to call repeatedly for incremental commits. */
 export async function commitAll(ctx: GitContext, message: string): Promise<void> {
-  await ctx.runner.run("git", ["add", "-A"]);
+  await ctx.runner.run("git", ["add", "-A"], { cwd: ctx.workspace });
   // `git commit` exits non-zero when there is nothing staged; tolerate that.
   try {
-    await ctx.runner.run("git", ["commit", "-m", message]);
+    await ctx.runner.run("git", ["commit", "-m", message], { cwd: ctx.workspace });
   } catch (err) {
     if (!/nothing to commit/i.test(String(err))) throw err;
   }
@@ -109,7 +115,9 @@ export async function push(ctx: GitContext, branch: string): Promise<void> {
       `Refusing to push "${branch}": only "${AGENT_BRANCH_PREFIX}*" branches may be pushed by an agent.`,
     );
   }
-  await ctx.runner.run("git", ["push", "--set-upstream", "origin", branch]);
+  await ctx.runner.run("git", ["push", "--set-upstream", "origin", branch], {
+    cwd: ctx.workspace,
+  });
 }
 
 export interface OpenDraftPrInput {
@@ -161,19 +169,23 @@ export async function openDraftPr(
   //     --head "<headBranch>" --base "<baseBranch>" \
   //     --title "<title>" --body "<body>"
   // The `--draft` flag is non-negotiable. Parse the returned URL/number.
-  const stdout = await ctx.runner.run("gh", [
-    "pr",
-    "create",
-    "--draft",
-    "--head",
-    input.headBranch,
-    "--base",
-    input.baseBranch,
-    "--title",
-    input.title,
-    "--body",
-    input.body,
-  ]);
+  const stdout = await ctx.runner.run(
+    "gh",
+    [
+      "pr",
+      "create",
+      "--draft",
+      "--head",
+      input.headBranch,
+      "--base",
+      input.baseBranch,
+      "--title",
+      input.title,
+      "--body",
+      input.body,
+    ],
+    { cwd: ctx.workspace },
+  );
 
   // `gh pr create` prints the PR URL on success.
   const url = stdout.trim().split(/\s+/).find((t) => t.startsWith("http")) ?? stdout.trim();
