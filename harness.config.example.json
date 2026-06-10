@@ -1,0 +1,23 @@
+{
+  "//": "Copy to harness.config.json. `repos` routes a Linear team key to the repo its tickets get implemented in; `*` is the fallback. verifyCommands are the repo's REAL proof commands — the engine runs them and captures output as evidence.",
+  "linear": {
+    "teamKeys": ["ENG"]
+  },
+  "repos": {
+    "ENG": {
+      "url": "git@github.com:your-org/your-service.git",
+      "baseBranch": "main",
+      "verifyCommands": ["npm test", "npx tsc --noEmit"],
+      "lintCommand": ["npm", "run", "lint"]
+    }
+  },
+  "models": {
+    "planner": "claude-opus-4-8",
+    "implementer": "claude-sonnet-4-6",
+    "verifier": "claude-sonnet-4-6",
+    "reviewer": "claude-opus-4-8",
+    "analyst": "claude-sonnet-4-6"
+  },
+  "maxReviseLoops": 1,
+  "pollIntervalMs": 30000
+}

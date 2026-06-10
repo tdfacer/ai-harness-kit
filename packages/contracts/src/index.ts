@@ -56,6 +56,41 @@ export {
   type ReviewResult,
 } from "./review.js";
 
+// Run — the Linear-native, stage-gated pipeline record (harness v2).
+export {
+  RUN_MODES,
+  RunModeSchema,
+  type RunMode,
+  TicketRefSchema,
+  type TicketRef,
+  PlanStepSchema,
+  type PlanStep,
+  PlanSchema,
+  type Plan,
+  EVIDENCE_KINDS,
+  EvidenceKindSchema,
+  type EvidenceKind,
+  EvidenceSchema,
+  type Evidence,
+  RUN_STAGES,
+  RunStageSchema,
+  type RunStage,
+  StageStatusSchema,
+  type StageStatus,
+  StageRecordSchema,
+  type StageRecord,
+  GATES,
+  GateNameSchema,
+  type GateName,
+  GateDecisionSchema,
+  type GateDecision,
+  RUN_STATUSES,
+  RunStatusSchema,
+  type RunStatus,
+  RunSchema,
+  type Run,
+} from "./run.js";
+
 // Task — the durable record threading the pipeline + learning labels (Stage 8).
 export {
   TASK_STATUSES,

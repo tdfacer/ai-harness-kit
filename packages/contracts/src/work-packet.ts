@@ -47,6 +47,7 @@ export type IntentType = z.infer<typeof IntentTypeSchema>;
  */
 export const WORK_PACKET_SOURCES = [
   "jira",
+  "linear",
   "github",
   "api",
   "mobile",

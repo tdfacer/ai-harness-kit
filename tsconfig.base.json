@@ -23,8 +23,7 @@
     "isolatedModules": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "resolveJsonModule": true,
-
-    "//types": "No explicit `types` array — TS auto-includes every installed @types/* package, so @types/node gives us global fetch/URL/AbortController and the node: builtins. Node 20's @types provides the fetch/AbortController globals; no DOM lib needed."
-  }
+    "resolveJsonModule": true
+  },
+  "//types": "No explicit `types` array in compilerOptions — TS auto-includes every installed @types/* package, so @types/node gives us global fetch/URL/AbortController and the node: builtins. No DOM lib needed."
 }

@@ -5,6 +5,50 @@ wiring encodes. For the *why*, read `../../docs/ai-dev-harness-playbook.md`.
 
 ---
 
+## v2 — the Linear-native, stage-gated pipeline (the current front door)
+
+```
+            Linear ticket + `agent:*` label            (the human UI: labels + comments)
+                      │ poll (LinearPort seam — webhooks/Agents API swap in here)
+                      ▼
+        ┌─────────────────────────────┐
+        │  apps/daemon (one process)  │  finds triggered tickets, resumes parked runs
+        └──────────────┬──────────────┘
+                       ▼
+        ┌────────────────────────────────────────────────────────────────┐
+        │  @harness/engine — pipeline.ts owns the GATES                  │
+        │                                                                │
+        │  plan ──▶ [plan gate] ──▶ implement ──▶ verify ──▶ review ──▶ ship │
+        │  heavy     human /approve   lighter      engine     DIFFERENT   draft │
+        │  model,    (or auto), in    model, iso   re-runs    model,      PR    │
+        │  read-only the ticket       clone, tool  proof cmds fresh       only  │
+        │  repo      thread           allowlist    as e-vidence context         │
+        │                                                                │
+        │  every stage → StageRecord + Evidence into the run bundle:     │
+        │  runs/<TICKET>-<id>/{run.json, artifacts/, evidence/, workspace/} │
+        └────────────────────────────────────────────────────────────────┘
+```
+
+**The four anti-self-preference guards in the review stage** (structural, not
+prompt-promises): a different model than the implementer; a fresh session that
+never saw the implementer's reasoning (artifacts only: ticket, diff, evidence);
+a deterministic policy floor (secrets/tests/blast-radius/lint) that runs before
+any model opinion; schema-validated findings with file/line — "LGTM" is not a
+finding.
+
+**The verification floor:** the engine itself executes the repo's verify
+commands and records transcripts + exit codes as evidence files. The verifier
+model maps acceptance criteria to that evidence, but a non-zero exit can never
+become a `pass` — determinism outranks judgment (`stages/verify.ts`).
+
+**Where v1 fits:** everything below this section is the v1 control-plane/worker
+topology. It remains the cloud scale-out path — when the POC outgrows one host,
+the engine's implement/verify stages move behind the worker HTTP contract and
+the daemon becomes the orchestrator's intake adapter. Contracts are shared, so
+that move doesn't change any data shape.
+
+---
+
 ## The two core principles in the wiring
 
 **1. Dumb runner, smart orchestrator.** All policy — intake, intent

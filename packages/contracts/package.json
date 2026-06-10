@@ -12,6 +12,7 @@
       "default": "./src/index.ts"
     },
     "./work-packet": "./src/work-packet.ts",
+    "./run": "./src/run.ts",
     "./intent-preset": "./src/intent-preset.ts",
     "./verdict": "./src/verdict.ts",
     "./review": "./src/review.ts",

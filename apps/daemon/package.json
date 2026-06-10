@@ -1,0 +1,25 @@
+{
+  "name": "@harness/daemon",
+  "version": "0.1.0",
+  "description": "The harness front door: a polling daemon that watches Linear for agent:* trigger labels, drives the stage-gated engine pipeline, and narrates every run back onto the ticket. Webhooks / the Linear Agents API are adapter-level upgrades, not rewrites.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@harness/contracts": "*",
+    "@harness/engine": "*",
+    "@harness/linear": "*",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "tsx": "^4.16.2",
+    "typescript": "^5.5.4"
+  },
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "dev": "tsx watch src/main.ts",
+    "typecheck": "tsc --noEmit"
+  }
+}

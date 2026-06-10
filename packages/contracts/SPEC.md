@@ -114,6 +114,34 @@ append-only log; `Task.costUsd` accumulates spend.
   `kind` is an open string so new event kinds need no contract change.
 - **`Task`** — `{ id, packet: WorkPacket, status: TaskStatus, plan: string|null, verdict: Verdict|null, review: ReviewResult|null, labels: TaskLabels, prUrl: string|null, costUsd: number, events: TaskEvent[] }`.
 
+### `run.ts` — the Linear-native, stage-gated pipeline record (harness v2)
+
+The v2 pipeline reuses `WorkPacket`, `Verdict`, `ReviewResult`, and `TaskEvent`,
+and adds the gate-centric record around them:
+
+- **`RunMode`** — `'analyze' | 'plan' | 'implement' | 'auto'`. The autonomy
+  ladder, selected by which `agent:*` label a human put on the ticket.
+- **`TicketRef`** — the Linear identity a run is anchored to (`id`,
+  `identifier`, `title`, `description` snapshot, `url`, `teamKey`, `labels`).
+- **`Plan`** — the heavy-model artifact the human gate approves: `summary`,
+  normalized `acceptanceCriteria` (what verify enforces), `steps[]`, `risks`,
+  `outOfScope`, `verifyCommands` (run by the engine, never trusted from the
+  implementer), `openQuestions` (non-empty ⇒ park as `needs_human`).
+- **`Evidence`** — proof of work: `{ id, kind: 'command'|'diff'|'file'|'artifact',
+  label, detail, path, exitCode }`. Paths are relative to the run directory, so
+  the run dir is a self-contained, shippable bundle.
+- **`StageRecord`** — what each stage left behind: status, `model`, `costUsd`,
+  timestamps, `evidence[]`. Makes the heavy-planner/light-implementer split
+  auditable per run.
+- **`GateDecision`** — `{ gate: 'plan_approval'|…, decision:
+  'approved'|'rejected'|'auto_approved', decidedBy, note, decidedAt }`. The
+  audit trail between stages.
+- **`RunStatus`** — `queued → planning → (awaiting_plan_approval) →
+  implementing → verifying → reviewing → shipping → done | failed | rejected |
+  needs_human`.
+- **`Run`** — the durable record: ticket + packet + plan + `gates[]` +
+  `stages[]` + verdict + review + `reviseCount` + branch/prUrl/cost/events.
+
 ---
 
 ## Conventions

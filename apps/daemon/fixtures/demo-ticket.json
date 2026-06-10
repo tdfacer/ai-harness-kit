@@ -1,0 +1,9 @@
+{
+  "id": "demo-ticket-uuid-0001",
+  "identifier": "DEMO-42",
+  "title": "Add a HARNESS_DEMO.md note describing the demo change",
+  "description": "We want a marker file proving the pipeline ran end to end.\n\n## Acceptance Criteria\n- [ ] A file named HARNESS_DEMO.md exists at the repo root\n- [ ] The file mentions the ticket identifier",
+  "url": "https://linear.app/demo/issue/DEMO-42",
+  "teamKey": "DEMO",
+  "labels": ["agent"]
+}
