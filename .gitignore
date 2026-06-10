@@ -20,3 +20,5 @@ dist/
 
 # OS / editor
 .DS_Store
+# orchestrator harness files
+progress.md
