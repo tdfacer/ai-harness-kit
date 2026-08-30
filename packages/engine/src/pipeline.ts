@@ -3,7 +3,13 @@ import { existsSync } from "node:fs";
 import type { GateDecision, Run, RunMode, TicketRef } from "@harness/contracts";
 import { STATUS_LABELS, statusLabelForRun } from "@harness/linear";
 
-import { agentBranchName, cloneRepo, createAgentBranch, type DiffResult } from "./git.js";
+import {
+  agentBranchName,
+  cloneRepo,
+  createAgentBranch,
+  diffAgainstBase,
+  type DiffResult,
+} from "./git.js";
 import { buildRun, pushEvent } from "./intake.js";
 import {
   analysisComment,
@@ -129,7 +135,8 @@ export async function advanceRun(run: Run, ctx: EngineContext): Promise<Run> {
       }
 
       case "verifying": {
-        if (!diff) return fail(run, ctx, "internal: verifying without a diff (daemon restarted mid-run?)");
+        diff ??= await reconstructDiff(run, ctx);
+        if (!diff) return fail(run, ctx, "could not reconstruct the implementation diff from the workspace after a restart");
         const verdict = await runVerifyStage(run, ctx, diff);
         if (verdict === null) return fail(run, ctx, "the verification stage crashed");
         await ctx.linear.comment(
@@ -151,7 +158,8 @@ export async function advanceRun(run: Run, ctx: EngineContext): Promise<Run> {
       }
 
       case "reviewing": {
-        if (!diff) return fail(run, ctx, "internal: reviewing without a diff");
+        diff ??= await reconstructDiff(run, ctx);
+        if (!diff) return fail(run, ctx, "could not reconstruct the implementation diff from the workspace after a restart");
         const review = await runReviewStage(run, ctx, diff);
         if (review === null) return fail(run, ctx, "the review stage crashed");
         await ctx.linear.comment(run.ticket.id, reviewComment(review));
@@ -174,7 +182,8 @@ export async function advanceRun(run: Run, ctx: EngineContext): Promise<Run> {
       }
 
       case "shipping": {
-        if (!diff) return fail(run, ctx, "internal: shipping without a diff");
+        diff ??= await reconstructDiff(run, ctx);
+        if (!diff) return fail(run, ctx, "could not reconstruct the implementation diff from the workspace after a restart");
         const prUrl = await runShipStage(run, ctx, diff);
         if (prUrl === null && !ctx.config.dryRun) {
           return fail(run, ctx, "pushing the branch / opening the draft PR failed");
@@ -191,6 +200,15 @@ export async function advanceRun(run: Run, ctx: EngineContext): Promise<Run> {
         return run;
     }
   }
+}
+
+/**
+ * Fail a run from outside the pipeline (e.g. the daemon declaring a run stale
+ * after a restart killed it mid-model-call). Same bookkeeping as an internal
+ * failure: event, comment, status label, saved record.
+ */
+export async function markRunFailed(run: Run, ctx: EngineContext, reason: string): Promise<Run> {
+  return fail(run, ctx, reason);
 }
 
 // ---------------------------------------------------------------------------
@@ -215,6 +233,24 @@ async function park(
   await ctx.linear.setStatusLabel(run.ticket, statusLabelForRun(status));
   ctx.log(`⏸ run ${run.id.slice(0, 8)} parked: ${status}`);
   return run;
+}
+
+/**
+ * Rebuild the implementation diff from the workspace's git state. The diff is
+ * always recomputable — the implementer's commits live on the agent branch —
+ * so a daemon restart between implement and ship loses nothing.
+ */
+async function reconstructDiff(run: Run, ctx: EngineContext): Promise<DiffResult | null> {
+  const workspace = ctx.store.workspaceDir(run);
+  if (!run.branch || !existsSync(workspace)) return null;
+  try {
+    const diff = await diffAgainstBase(workspace, ctx.repo.baseBranch);
+    if (diff.isEmpty) return null;
+    pushEvent(run, "recovered", "diff reconstructed from workspace after restart");
+    return diff;
+  } catch {
+    return null;
+  }
 }
 
 async function fail(run: Run, ctx: EngineContext, reason: string): Promise<Run> {

@@ -85,15 +85,18 @@ export class MockLinearPort implements LinearPort {
     ticketId: string,
     sinceIso: string,
   ): Promise<(GateCommand & { by: string }) | null> {
+    const since = Date.parse(sinceIso);
     // First poll after parking: the scripted human replies.
     if (this.gateReply && !this.gatePolled.has(ticketId)) {
       this.gatePolled.add(ticketId);
       const list = this.comments.get(ticketId) ?? [];
-      list.push({ ...this.gateReply, createdAt: new Date().toISOString() });
+      list.push({
+        ...this.gateReply,
+        createdAt: new Date(Math.max(Date.now(), since + 1)).toISOString(),
+      });
       this.comments.set(ticketId, list);
       this.log(`  🧑 ${this.gateReply.by} commented: ${this.gateReply.body}`);
     }
-    const since = Date.parse(sinceIso);
     for (const c of this.comments.get(ticketId) ?? []) {
       if (c.by === "harness" || Date.parse(c.createdAt) <= since) continue;
       const command = parseGateCommand(c.body);

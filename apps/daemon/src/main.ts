@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { TicketRefSchema, type Run, type TicketRef } from "@harness/contracts";
-import { advanceRun, FileRunStore, startRun, type EngineContext } from "@harness/engine";
+import {
+  advanceRun,
+  FileRunStore,
+  markRunFailed,
+  startRun,
+  type EngineContext,
+} from "@harness/engine";
 import {
   hasStatusLabel,
   LinearApiPort,
@@ -66,6 +72,17 @@ async function main(): Promise<void> {
   if (config.once) printSummary(store, log);
 }
 
+/**
+ * Statuses safe to resume on any tick: parked gates, plus the deterministic
+ * tail of the pipeline (verify/review/ship reconstruct the diff from the
+ * workspace's git state, so a restart between implement and ship loses
+ * nothing). `planning`/`implementing` mean a model call died with the daemon —
+ * those can't be resumed mid-thought, so they're failed once they're stale.
+ */
+const RESUMABLE_STATUSES = new Set(["queued", "awaiting_plan_approval", "verifying", "reviewing", "shipping"]);
+const MID_MODEL_STATUSES = new Set(["planning", "implementing"]);
+const STALE_AFTER_MS = 10 * 60 * 1000;
+
 /** One poll cycle. Returns true when nothing is in flight or pending. */
 async function runTick(
   config: DaemonConfig,
@@ -73,14 +90,28 @@ async function runTick(
   store: FileRunStore,
   log: (line: string) => void,
 ): Promise<boolean> {
-  // 1. Resume runs parked on the plan-approval gate.
+  // 1. Resume parked/interrupted runs; fail runs a restart killed mid-model-call.
   let inFlight = 0;
   for (const run of store.list()) {
-    if (run.status !== "awaiting_plan_approval") continue;
+    if (isSettled(run)) continue;
     const ctx = contextFor(run.ticket.teamKey, config, linear, store, log);
     if (!ctx) continue;
-    const resumed = await advanceRun(run, ctx);
-    if (!isSettled(resumed)) inFlight++;
+    if (RESUMABLE_STATUSES.has(run.status)) {
+      const resumed = await advanceRun(run, ctx);
+      if (!isSettled(resumed)) inFlight++;
+    } else if (
+      MID_MODEL_STATUSES.has(run.status) &&
+      Date.now() - Date.parse(run.updatedAt) > STALE_AFTER_MS
+    ) {
+      await markRunFailed(
+        run,
+        ctx,
+        `The daemon restarted while this run was mid-\`${run.status}\` and the model call was lost. ` +
+          "Partial work is preserved in the run bundle.",
+      );
+    } else {
+      inFlight++;
+    }
   }
 
   // 2. Start runs for newly labeled tickets.

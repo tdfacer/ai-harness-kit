@@ -6,7 +6,7 @@
  * (webhook intake, CLI, a future cloud worker).
  */
 
-export { startRun, advanceRun } from "./pipeline.js";
+export { startRun, advanceRun, markRunFailed } from "./pipeline.js";
 export { buildRun, extractAcceptanceCriteria, pushEvent } from "./intake.js";
 export { FileRunStore, type RunStore } from "./run-store.js";
 export {

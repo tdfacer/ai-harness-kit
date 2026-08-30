@@ -75,8 +75,6 @@ export async function runVerifyStage(
         exitCode: result.exitCode,
       });
     }
-    const anyCommandFailed = results.some((r) => r.exitCode !== 0);
-
     // --- Layer 2: criterion-by-criterion judgment --------------------------
     const criteria = run.plan?.acceptanceCriteria ?? run.packet.acceptanceCriteria;
     let verdict: Verdict;
@@ -90,14 +88,7 @@ export async function runVerifyStage(
     }
 
     // --- The floor: failed commands can never become a passing verdict -----
-    if (anyCommandFailed && verdict.status === "pass") {
-      verdict = {
-        ...verdict,
-        status: "fail",
-        failureType: verdict.failureType ?? "verify_command_failed",
-        summary: `OVERRIDDEN BY HARNESS: verifier said pass, but ${results.filter((r) => r.exitCode !== 0).length} verify command(s) exited non-zero. ${verdict.summary}`,
-      };
-    }
+    verdict = applyVerificationFloor(verdict, results);
 
     ctx.store.writeArtifact(run, "verdict.json", JSON.stringify(verdict, null, 2));
     rec.finish(verdict.status === "pass" ? "passed" : "failed", verdict.summary, costUsd);
@@ -109,6 +100,25 @@ export async function runVerifyStage(
     pushEvent(run, "verify_failed", String(err));
     return null;
   }
+}
+
+/**
+ * THE FLOOR. A non-zero exit code from any verify command makes the verdict
+ * `fail`, no matter what the verifier model concluded. Pure and exported so
+ * the single most important guarantee in the harness is directly unit-tested.
+ */
+export function applyVerificationFloor(
+  verdict: Verdict,
+  results: ReadonlyArray<Pick<ExecResult, "exitCode">>,
+): Verdict {
+  const failedCount = results.filter((r) => r.exitCode !== 0).length;
+  if (failedCount === 0 || verdict.status !== "pass") return verdict;
+  return {
+    ...verdict,
+    status: "fail",
+    failureType: verdict.failureType ?? "verify_command_failed",
+    summary: `OVERRIDDEN BY HARNESS: verifier said pass, but ${failedCount} verify command(s) exited non-zero. ${verdict.summary}`,
+  };
 }
 
 function verifyCommandsFor(run: Run, ctx: EngineContext): string[] {

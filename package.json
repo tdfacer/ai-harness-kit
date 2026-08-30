@@ -17,6 +17,8 @@
   },
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "dev:orchestrator": "npm run dev --workspace @harness/orchestrator",
     "start:orchestrator": "npm run start --workspace @harness/orchestrator",
     "worker:run": "npm run run-task --workspace @harness/worker"
